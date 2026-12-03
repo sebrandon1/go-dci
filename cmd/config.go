@@ -124,9 +124,9 @@ var unsetCmd = &cobra.Command{
 }
 
 var viewCmd = &cobra.Command{
-	Use:   "view",
-	Short: "View the configuration",
-	Long:  `Display the current go-dci configuration. Credential values are masked, showing only the last 4 characters.`,
+	Use:     "view",
+	Short:   "View the configuration",
+	Long:    `Display the current go-dci configuration. Credential values are masked, showing only the last 4 characters.`,
 	Example: `  dci config view`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		fmt.Println("Configuration:")

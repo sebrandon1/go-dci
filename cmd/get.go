@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/sebrandon1/go-dci/lib"
-	"github.com/sebrandon1/go-toolbox/cliout"
 	"github.com/spf13/cobra"
 )
 
@@ -68,7 +67,7 @@ release or product version (e.g., OCP-4.17). Use --name to filter by substring m
 			totalTopics += len(tr.Topics)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printTopicsJSON(topicsResponses)
 		}
 
@@ -114,7 +113,7 @@ within a topic (e.g., "ocp", "rhcos"). Use --name to filter by substring match.`
 			totalComponentTypes += len(ctr.ComponentTypes)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printComponentTypesJSON(componentTypesResponses)
 		}
 
@@ -143,7 +142,7 @@ before running other commands.`,
 			return fmt.Errorf("authentication failed: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printIdentityJSON(identity)
 		}
 
@@ -182,7 +181,7 @@ environment variable (comma-separated, e.g. "4.16,4.17,4.18").`,
 
 		ocpVersionCount := countOcpVersions(jobsResponses)
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printOcpVersionCountJSON(ocpVersionCount)
 		}
 
@@ -242,7 +241,7 @@ combined to narrow results by topic ID, component type, or name substring.`,
 			totalComponents += len(cr.Components)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printComponentsJSON(componentsResponses)
 		}
 
@@ -358,8 +357,8 @@ func runGeneralJobsOutput(jobsResponses []lib.JobsResponse) error {
 		}
 	}
 
-	if outputFormat == OutputFormatJSON {
-		return cliout.PrintJSONCompact(os.Stdout, map[string]any{"jobs": rows, "total": len(rows)})
+	if isMachineReadable() {
+		return printStructured(map[string]any{"jobs": rows, "total": len(rows)})
 	}
 
 	for _, r := range rows {
@@ -402,12 +401,12 @@ func runCertsuiteJobsOutput(jobsResponses []lib.JobsResponse, startRun time.Time
 		}
 	}
 
-	if outputFormat != OutputFormatJSON {
+	if !isMachineReadable() {
 		printStatus("Total Certsuite Jobs: %d", certsuiteJobsCtr)
 		printStatus("Total DCI Jobs: %d", totalJobsCtr)
 		printStatus("Total go-dci runtime: %v", time.Since(startRun))
 	} else {
-		return cliout.PrintJSONCompact(os.Stdout, map[string]any{
+		return printStructured(map[string]any{
 			"jobs":  jsonOutput.Jobs,
 			"total": len(jsonOutput.Jobs),
 		})
@@ -505,7 +504,7 @@ func printOcpVersionCountJSON(ocpVersionCount map[string]int) error {
 		jsonOutput.OcpVersions = append(jsonOutput.OcpVersions, jo)
 	}
 
-	return cliout.PrintJSONCompact(os.Stdout, jsonOutput)
+	return printStructured(jsonOutput)
 }
 
 func extractCommitVersion(componentName string) string {
@@ -540,7 +539,7 @@ func printComponentsJSON(componentsResponses []lib.ComponentsResponse) error {
 		allComponents = append(allComponents, cr.Components...)
 	}
 
-	return cliout.PrintJSONCompact(os.Stdout, map[string]any{
+	return printStructured(map[string]any{
 		"components": allComponents,
 		"total":      len(allComponents),
 	})
@@ -570,7 +569,7 @@ func printIdentityStdout(identity *lib.IdentityResponse) {
 }
 
 func printIdentityJSON(identity *lib.IdentityResponse) error {
-	return cliout.PrintJSONCompact(os.Stdout, identity)
+	return printStructured(identity)
 }
 
 func printComponentTypesStdout(componentTypesResponses []lib.ComponentTypesResponse) {
@@ -588,7 +587,7 @@ func printComponentTypesJSON(componentTypesResponses []lib.ComponentTypesRespons
 		allComponentTypes = append(allComponentTypes, ctr.ComponentTypes...)
 	}
 
-	return cliout.PrintJSONCompact(os.Stdout, map[string]any{
+	return printStructured(map[string]any{
 		"componenttypes": allComponentTypes,
 		"total":          len(allComponentTypes),
 	})
@@ -632,7 +631,7 @@ func printTopicsJSON(topicsResponses []lib.TopicsResponse) error {
 		}
 	}
 
-	return cliout.PrintJSONCompact(os.Stdout, map[string]any{
+	return printStructured(map[string]any{
 		"topics": allTopics,
 		"total":  len(allTopics),
 	})

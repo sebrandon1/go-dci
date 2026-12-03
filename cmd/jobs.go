@@ -2,11 +2,9 @@ package cmd
 
 import (
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/sebrandon1/go-dci/lib"
-	"github.com/sebrandon1/go-toolbox/cliout"
 	"github.com/spf13/cobra"
 )
 
@@ -39,7 +37,7 @@ var getJobCmd = &cobra.Command{
 			return fmt.Errorf("failed to get job: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printJobJSON(response)
 		}
 
@@ -85,7 +83,7 @@ var updateJobCmd = &cobra.Command{
 			return fmt.Errorf("failed to update job: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printJobJSON(response)
 		}
 
@@ -131,9 +129,9 @@ unless --yes is set or output is JSON (automation mode).`,
 			return fmt.Errorf("failed to delete job: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			result := map[string]string{"status": "deleted", "id": deleteJobIDFlag}
-			_ = cliout.PrintJSONCompact(os.Stdout, result)
+			_ = printStructured(result)
 		} else {
 			printStatus("Job deleted successfully!")
 		}
@@ -168,7 +166,7 @@ explicitly.`,
 			return fmt.Errorf("failed to schedule job: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printCreateJobJSON(response)
 		}
 
@@ -197,7 +195,7 @@ var getJobFilesCmd = &cobra.Command{
 			return fmt.Errorf("failed to get job files: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printFilesJSON(response)
 		}
 
@@ -229,7 +227,7 @@ func printJobStdout(response *lib.JobResponse) {
 
 func printJobJSON(response *lib.JobResponse) error {
 	lib.RedactJob(&response.Job)
-	return cliout.PrintJSONCompact(os.Stdout, response)
+	return printStructured(response)
 }
 
 func printFilesStdout(response *lib.FilesResponse) {
@@ -246,7 +244,7 @@ func printFilesStdout(response *lib.FilesResponse) {
 }
 
 func printFilesJSON(response *lib.FilesResponse) error {
-	return cliout.PrintJSONCompact(os.Stdout, response)
+	return printStructured(response)
 }
 
 func init() {

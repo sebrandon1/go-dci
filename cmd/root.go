@@ -34,6 +34,8 @@ Credentials can also be provided via environment variables:
 const (
 	OutputFormatJSON   = "json"
 	OutputFormatStdout = "stdout"
+	OutputFormatYAML   = "yaml"
+	OutputFormatTable  = "table"
 )
 
 var (
@@ -50,7 +52,7 @@ var (
 // printStatus prints a status message unless --quiet or JSON output is enabled.
 // Accepts format string and args like fmt.Printf to avoid eager string formatting.
 func printStatus(format string, args ...any) {
-	if !quietFlag && outputFormat != OutputFormatJSON {
+	if !quietFlag && !isMachineReadable() {
 		if len(args) > 0 {
 			fmt.Printf(format, args...)
 		} else {
@@ -111,7 +113,7 @@ func ifMatchOptions(cmd *cobra.Command) []lib.RequestOption {
 // Skips prompt if output format is JSON (assumes automation).
 func confirmDeletion(resourceType, resourceID string) (bool, error) {
 	// Skip prompt in JSON mode (automation)
-	if outputFormat == OutputFormatJSON {
+	if isMachineReadable() {
 		return true, nil
 	}
 
@@ -177,7 +179,7 @@ func init() {
 	rootCmd.PersistentFlags().BoolVarP(&quietFlag, "quiet", "q", false, "Suppress non-essential output")
 	rootCmd.PersistentFlags().BoolVarP(&verboseFlag, "verbose", "v", false, "Show verbose output (HTTP requests, timing)")
 	rootCmd.PersistentFlags().BoolVar(&dryRunFlag, "dry-run", false, "Show what would happen without executing")
-	rootCmd.PersistentFlags().StringVarP(&outputFormat, "output", "o", OutputFormatStdout, "Output format: stdout or json (default stdout)")
+	rootCmd.PersistentFlags().StringVarP(&outputFormat, "output", "o", OutputFormatStdout, "Output format: stdout, json, yaml, or table (default stdout)")
 	rootCmd.PersistentFlags().Duration("request-timeout", lib.DefaultRequestTimeout, "HTTP request timeout")
 	rootCmd.PersistentFlags().Int("max-retries", lib.DefaultMaxRetries, "Maximum retry attempts for retryable requests")
 
@@ -187,9 +189,10 @@ func init() {
 		}
 
 		switch outputFormat {
-		case OutputFormatJSON, OutputFormatStdout:
+		case OutputFormatStdout, OutputFormatJSON, OutputFormatYAML, OutputFormatTable:
 		default:
-			return fmt.Errorf("invalid output format %q: must be %q or %q", outputFormat, OutputFormatStdout, OutputFormatJSON)
+			return fmt.Errorf("invalid output format %q: must be one of %q, %q, %q, %q",
+				outputFormat, OutputFormatStdout, OutputFormatJSON, OutputFormatYAML, OutputFormatTable)
 		}
 
 		for c := cmd; c != nil; c = c.Parent() {

@@ -2,10 +2,8 @@ package cmd
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/sebrandon1/go-dci/lib"
-	"github.com/sebrandon1/go-toolbox/cliout"
 	"github.com/spf13/cobra"
 )
 
@@ -46,7 +44,7 @@ API credentials are redacted from JSON output.`,
 			return fmt.Errorf("failed to get remote CIs: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printRemoteCIsJSON(responses)
 		}
 
@@ -74,7 +72,7 @@ var getRemoteCICmd = &cobra.Command{
 			return fmt.Errorf("failed to get remote CI: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printRemoteCIJSON(response)
 		}
 
@@ -104,7 +102,7 @@ var createRemoteCICmd = &cobra.Command{
 			return fmt.Errorf("failed to create remote CI: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printRemoteCIJSON(response)
 		}
 
@@ -146,7 +144,7 @@ var updateRemoteCICmd = &cobra.Command{
 			return fmt.Errorf("failed to update remote CI: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printRemoteCIJSON(response)
 		}
 
@@ -191,9 +189,9 @@ unless --yes is set or output is JSON (automation mode).`,
 			return fmt.Errorf("failed to delete remote CI: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			result := map[string]string{"status": "deleted", "id": deleteRemoteCIIDFlag}
-			_ = cliout.PrintJSONCompact(os.Stdout, result)
+			_ = printStructured(result)
 		} else {
 			printStatus("Remote CI deleted successfully!")
 		}
@@ -229,7 +227,7 @@ func printRemoteCIsJSON(responses []lib.RemoteCIsResponse) error {
 		}
 		all = append(all, resp.RemoteCIs...)
 	}
-	return cliout.PrintJSONCompact(os.Stdout, map[string]any{
+	return printStructured(map[string]any{
 		"remotecis": all,
 		"total":     len(all),
 	})
@@ -247,7 +245,7 @@ func printRemoteCIStdout(response *lib.RemoteCIResponse) {
 
 func printRemoteCIJSON(response *lib.RemoteCIResponse) error {
 	lib.RedactRemoteCI(&response.RemoteCI)
-	return cliout.PrintJSONCompact(os.Stdout, response)
+	return printStructured(response)
 }
 
 func init() {

@@ -9,7 +9,7 @@ These persistent flags are accepted by every command:
   -q, --quiet                   Suppress non-essential output
   -v, --verbose                 Show verbose output (HTTP requests, timing)
       --dry-run                 Show what would happen without executing
-  -o, --output string           Output format: stdout or json (default "stdout")
+  -o, --output string           Output format: stdout, json, yaml, or table (default "stdout")
       --request-timeout duration  HTTP request timeout (default 30s)
       --max-retries int         Maximum retry attempts for retryable requests (default 3)
 ```
@@ -17,8 +17,29 @@ These persistent flags are accepted by every command:
 `--request-timeout` must be greater than zero and `--max-retries` must be zero or
 greater. Both default to the library defaults, so omitting them changes nothing.
 
-`--output` accepts only `stdout` or `json`; any other value is rejected before a
-request is made. `--age` must be a positive integer.
+## Output Formats
+
+`--output` accepts four values; any other value is rejected before a request is
+made.
+
+| Value | Description |
+|-------|-------------|
+| `stdout` | Default human-readable output. |
+| `json` | Indented JSON, suitable for inspection and parsing. |
+| `yaml` | YAML with the same structure as the JSON output. |
+| `table` | Aligned columns for list results; single resources render as a field/value table. |
+
+```bash
+go-dci topics -o json
+go-dci topics -o yaml
+go-dci topics -o table
+go-dci job --id <job-id> -o table
+```
+
+Table rendering flattens nested values into compact JSON cells and prints map
+metadata (such as `total`) below the table.
+
+`--age` must be a positive integer.
 
 ```bash
 # Allow slow queries more time, and fail fast instead of retrying

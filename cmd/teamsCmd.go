@@ -2,10 +2,8 @@ package cmd
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/sebrandon1/go-dci/lib"
-	"github.com/sebrandon1/go-toolbox/cliout"
 	"github.com/spf13/cobra"
 )
 
@@ -45,7 +43,7 @@ access to topics and products. Use --name to filter by substring match.`,
 			return fmt.Errorf("failed to get teams: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printTeamsJSON(response)
 		}
 
@@ -73,7 +71,7 @@ var getTeamCmd = &cobra.Command{
 			return fmt.Errorf("failed to get team: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printTeamJSON(response)
 		}
 
@@ -103,7 +101,7 @@ var createTeamCmd = &cobra.Command{
 			return fmt.Errorf("failed to create team: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printTeamJSON(response)
 		}
 
@@ -145,7 +143,7 @@ var updateTeamCmd = &cobra.Command{
 			return fmt.Errorf("failed to update team: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printTeamJSON(response)
 		}
 
@@ -190,9 +188,9 @@ unless --yes is set or output is JSON (automation mode).`,
 			return fmt.Errorf("failed to delete team: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			result := map[string]string{"status": "deleted", "id": deleteTeamIDFlag}
-			_ = cliout.PrintJSONCompact(os.Stdout, result)
+			_ = printStructured(result)
 		} else {
 			printStatus("Team deleted successfully!")
 		}
@@ -229,7 +227,7 @@ func printTeamsJSON(responses []lib.TeamsResponse) error {
 		allTeams = append(allTeams, resp.Teams...)
 	}
 
-	return cliout.PrintJSONCompact(os.Stdout, map[string]interface{}{
+	return printStructured(map[string]interface{}{
 		"teams": allTeams,
 		"total": len(allTeams),
 	})
@@ -247,7 +245,7 @@ func printTeamStdout(response *lib.TeamResponse) {
 }
 
 func printTeamJSON(response *lib.TeamResponse) error {
-	return cliout.PrintJSONCompact(os.Stdout, response)
+	return printStructured(response)
 }
 
 func init() {

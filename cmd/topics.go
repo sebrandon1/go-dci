@@ -2,11 +2,9 @@ package cmd
 
 import (
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/sebrandon1/go-dci/lib"
-	"github.com/sebrandon1/go-toolbox/cliout"
 	"github.com/spf13/cobra"
 )
 
@@ -40,7 +38,7 @@ var getTopicCmd = &cobra.Command{
 			return fmt.Errorf("failed to get topic: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printTopicJSON(response)
 		}
 
@@ -81,7 +79,7 @@ component types that are valid for components under this topic.`,
 			return fmt.Errorf("failed to create topic: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printTopicJSON(response)
 		}
 
@@ -120,7 +118,7 @@ var updateTopicCmd = &cobra.Command{
 			return fmt.Errorf("failed to update topic: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printTopicJSON(response)
 		}
 
@@ -166,9 +164,9 @@ unless --yes is set or output is JSON (automation mode).`,
 			return fmt.Errorf("failed to delete topic: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			result := map[string]string{"status": "deleted", "id": deleteTopicIDFlag}
-			_ = cliout.PrintJSONCompact(os.Stdout, result)
+			_ = printStructured(result)
 		} else {
 			printStatus("Topic deleted successfully!")
 		}
@@ -204,7 +202,7 @@ var getTopicComponentsCmd = &cobra.Command{
 			totalComponents += len(cr.Components)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printComponentsJSON(componentsResponses)
 		}
 
@@ -230,7 +228,7 @@ func printTopicStdout(response *lib.TopicResponse) {
 }
 
 func printTopicJSON(response *lib.TopicResponse) error {
-	return cliout.PrintJSONCompact(os.Stdout, response)
+	return printStructured(response)
 }
 
 func init() {
