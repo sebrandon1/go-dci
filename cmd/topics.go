@@ -115,7 +115,7 @@ var updateTopicCmd = &cobra.Command{
 
 		printStatus("Updating topic: %s\n", updateTopicIDFlag)
 
-		response, err := dciClient.UpdateTopic(cmd.Context(), updateTopicIDFlag, updates)
+		response, err := dciClient.UpdateTopic(cmd.Context(), updateTopicIDFlag, updates, ifMatchOptions(cmd)...)
 		if err != nil {
 			return fmt.Errorf("failed to update topic: %w", err)
 		}
@@ -161,7 +161,7 @@ unless --yes is set or output is JSON (automation mode).`,
 
 		printStatus("Deleting topic: %s\n", deleteTopicIDFlag)
 
-		err = dciClient.DeleteTopic(cmd.Context(), deleteTopicIDFlag)
+		err = dciClient.DeleteTopic(cmd.Context(), deleteTopicIDFlag, ifMatchOptions(cmd)...)
 		if err != nil {
 			return fmt.Errorf("failed to delete topic: %w", err)
 		}
@@ -254,11 +254,13 @@ func init() {
 	// update topic flags
 	updateTopicCmd.PersistentFlags().StringVar(&updateTopicIDFlag, "id", "", "Topic ID to update")
 	_ = updateTopicCmd.MarkPersistentFlagRequired("id")
+	addIfMatchFlag(updateTopicCmd)
 	updateTopicCmd.PersistentFlags().StringVar(&updateTopicName, "name", "", "New topic name")
 
 	// delete topic flags
 	deleteTopicCmd.PersistentFlags().StringVar(&deleteTopicIDFlag, "id", "", "Topic ID to delete")
 	_ = deleteTopicCmd.MarkPersistentFlagRequired("id")
+	addIfMatchFlag(deleteTopicCmd)
 
 	// get topic components flags
 	getTopicComponentsCmd.PersistentFlags().StringVar(&topicComponentsIDFlag, "id", "", "Topic ID")

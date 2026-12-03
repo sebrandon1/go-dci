@@ -22,6 +22,19 @@ greater. Both default to the library defaults, so omitting them changes nothing.
 go-dci jobs -d 30 --request-timeout 2m --max-retries 1
 ```
 
+## Optimistic Concurrency (`--if-match`)
+
+Every `update-*` and `delete-*` command (except `update-job-state`) accepts
+`--if-match <etag>`. The flag sends an `If-Match` header, so the server rejects
+the change if the resource changed since you read it. Omit it to overwrite
+unconditionally, as before. A `409 Conflict` or `412 Precondition Failed`
+response prints guidance to re-read the resource and retry with a fresh etag.
+
+```bash
+# Reject the update if the topic changed since you read it
+go-dci update-topic --id <topic-id> --name "New Name" --if-match <etag>
+```
+
 ## `topics` — List Topics
 
 Get all available topics from DCI.
@@ -416,6 +429,9 @@ go-dci update-topic --id <topic-id> --state inactive
 
 # Output as JSON
 go-dci update-topic --id <topic-id> --name "New Name" --output json
+
+# Conditional update: fail if the topic changed since you read its etag
+go-dci update-topic --id <topic-id> --name "New Name" --if-match <etag>
 ```
 
 ```

@@ -93,7 +93,7 @@ unless --yes is set or output is JSON (automation mode).`,
 
 		printStatus("Deleting file: %s\n", deleteFileIDFlag)
 
-		err = dciClient.DeleteFile(cmd.Context(), deleteFileIDFlag)
+		err = dciClient.DeleteFile(cmd.Context(), deleteFileIDFlag, ifMatchOptions(cmd)...)
 		if err != nil {
 			return fmt.Errorf("failed to delete file: %w", err)
 		}
@@ -121,4 +121,5 @@ func init() {
 	// delete file flags
 	deleteFileCmd.PersistentFlags().StringVar(&deleteFileIDFlag, "id", "", "File ID to delete")
 	_ = deleteFileCmd.MarkPersistentFlagRequired("id")
+	addIfMatchFlag(deleteFileCmd)
 }

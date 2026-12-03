@@ -180,7 +180,7 @@ var updateUserCmd = &cobra.Command{
 
 		printStatus("Updating user: %s\n", updateUserIDFlag)
 
-		response, err := dciClient.UpdateUser(cmd.Context(), updateUserIDFlag, updates)
+		response, err := dciClient.UpdateUser(cmd.Context(), updateUserIDFlag, updates, ifMatchOptions(cmd)...)
 		if err != nil {
 			return fmt.Errorf("failed to update user: %w", err)
 		}
@@ -225,7 +225,7 @@ unless --yes is set or output is JSON (automation mode).`,
 
 		printStatus("Deleting user: %s\n", deleteUserIDFlag)
 
-		err = dciClient.DeleteUser(cmd.Context(), deleteUserIDFlag)
+		err = dciClient.DeleteUser(cmd.Context(), deleteUserIDFlag, ifMatchOptions(cmd)...)
 		if err != nil {
 			return fmt.Errorf("failed to delete user: %w", err)
 		}
@@ -319,6 +319,7 @@ func init() {
 	// update user flags
 	updateUserCmd.PersistentFlags().StringVar(&updateUserIDFlag, "id", "", "User ID to update")
 	_ = updateUserCmd.MarkPersistentFlagRequired("id")
+	addIfMatchFlag(updateUserCmd)
 	updateUserCmd.PersistentFlags().StringVar(&updateUserNameFlag, "name", "", "New username")
 	updateUserCmd.PersistentFlags().StringVar(&updateUserEmailFlag, "email", "", "New email")
 	updateUserCmd.PersistentFlags().StringVar(&updateUserFullnameFlag, "fullname", "", "New full name")
@@ -327,4 +328,5 @@ func init() {
 	// delete user flags
 	deleteUserCmd.PersistentFlags().StringVar(&deleteUserIDFlag, "id", "", "User ID to delete")
 	_ = deleteUserCmd.MarkPersistentFlagRequired("id")
+	addIfMatchFlag(deleteUserCmd)
 }

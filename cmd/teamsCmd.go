@@ -140,7 +140,7 @@ var updateTeamCmd = &cobra.Command{
 
 		printStatus("Updating team: %s\n", updateTeamIDFlag)
 
-		response, err := dciClient.UpdateTeam(cmd.Context(), updateTeamIDFlag, updates)
+		response, err := dciClient.UpdateTeam(cmd.Context(), updateTeamIDFlag, updates, ifMatchOptions(cmd)...)
 		if err != nil {
 			return fmt.Errorf("failed to update team: %w", err)
 		}
@@ -185,7 +185,7 @@ unless --yes is set or output is JSON (automation mode).`,
 
 		printStatus("Deleting team: %s\n", deleteTeamIDFlag)
 
-		err = dciClient.DeleteTeam(cmd.Context(), deleteTeamIDFlag)
+		err = dciClient.DeleteTeam(cmd.Context(), deleteTeamIDFlag, ifMatchOptions(cmd)...)
 		if err != nil {
 			return fmt.Errorf("failed to delete team: %w", err)
 		}
@@ -272,10 +272,12 @@ func init() {
 	// update team flags
 	updateTeamCmd.PersistentFlags().StringVar(&updateTeamIDFlag, "id", "", "Team ID to update")
 	_ = updateTeamCmd.MarkPersistentFlagRequired("id")
+	addIfMatchFlag(updateTeamCmd)
 	updateTeamCmd.PersistentFlags().StringVar(&updateTeamNameFlag, "name", "", "New team name")
 	updateTeamCmd.PersistentFlags().StringVar(&updateTeamStateFlag, "state", "", "New team state")
 
 	// delete team flags
 	deleteTeamCmd.PersistentFlags().StringVar(&deleteTeamIDFlag, "id", "", "Team ID to delete")
 	_ = deleteTeamCmd.MarkPersistentFlagRequired("id")
+	addIfMatchFlag(deleteTeamCmd)
 }

@@ -80,7 +80,7 @@ var updateJobCmd = &cobra.Command{
 
 		printStatus("Updating job: %s\n", updateJobIDFlag)
 
-		response, err := dciClient.UpdateJob(cmd.Context(), updateJobIDFlag, updates)
+		response, err := dciClient.UpdateJob(cmd.Context(), updateJobIDFlag, updates, ifMatchOptions(cmd)...)
 		if err != nil {
 			return fmt.Errorf("failed to update job: %w", err)
 		}
@@ -126,7 +126,7 @@ unless --yes is set or output is JSON (automation mode).`,
 
 		printStatus("Deleting job: %s\n", deleteJobIDFlag)
 
-		err = dciClient.DeleteJob(cmd.Context(), deleteJobIDFlag)
+		err = dciClient.DeleteJob(cmd.Context(), deleteJobIDFlag, ifMatchOptions(cmd)...)
 		if err != nil {
 			return fmt.Errorf("failed to delete job: %w", err)
 		}
@@ -263,12 +263,14 @@ func init() {
 	// update job flags
 	updateJobCmd.PersistentFlags().StringVar(&updateJobIDFlag, "id", "", "Job ID to update")
 	_ = updateJobCmd.MarkPersistentFlagRequired("id")
+	addIfMatchFlag(updateJobCmd)
 	updateJobCmd.PersistentFlags().StringVar(&updateJobComment, "comment", "", "New comment for the job")
 	updateJobCmd.PersistentFlags().StringVar(&updateJobTags, "tags", "", "Comma-separated list of tags")
 
 	// delete job flags
 	deleteJobCmd.PersistentFlags().StringVar(&deleteJobIDFlag, "id", "", "Job ID to delete")
 	_ = deleteJobCmd.MarkPersistentFlagRequired("id")
+	addIfMatchFlag(deleteJobCmd)
 
 	// schedule job flags
 	scheduleJobCmd.PersistentFlags().StringVar(&scheduleJobTopicID, "topic-id", "", "Topic ID for the job")
