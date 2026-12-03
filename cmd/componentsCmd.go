@@ -2,11 +2,9 @@ package cmd
 
 import (
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/sebrandon1/go-dci/lib"
-	"github.com/sebrandon1/go-toolbox/cliout"
 	"github.com/spf13/cobra"
 )
 
@@ -43,7 +41,7 @@ var getComponentCmd = &cobra.Command{
 			return fmt.Errorf("failed to get component: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printComponentJSON(response)
 		}
 
@@ -74,7 +72,7 @@ The component type must exist in DCI before creation.`,
 			return fmt.Errorf("failed to create component: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printComponentJSON(response)
 		}
 
@@ -127,7 +125,7 @@ var updateComponentCmd = &cobra.Command{
 			return fmt.Errorf("failed to update component: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printComponentJSON(response)
 		}
 
@@ -173,9 +171,9 @@ unless --yes is set or output is JSON (automation mode).`,
 			return fmt.Errorf("failed to delete component: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			result := map[string]string{"status": "deleted", "id": deleteComponentIDFlag}
-			_ = cliout.PrintJSONCompact(os.Stdout, result)
+			_ = printStructured(result)
 		} else {
 			printStatus("Component deleted successfully!")
 		}
@@ -203,7 +201,7 @@ func printComponentStdout(response *lib.ComponentResponse) {
 }
 
 func printComponentJSON(response *lib.ComponentResponse) error {
-	return cliout.PrintJSONCompact(os.Stdout, response)
+	return printStructured(response)
 }
 
 func init() {

@@ -2,10 +2,8 @@ package cmd
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/sebrandon1/go-dci/lib"
-	"github.com/sebrandon1/go-toolbox/cliout"
 	"github.com/spf13/cobra"
 )
 
@@ -50,7 +48,7 @@ only the states for a specific job.`,
 			return fmt.Errorf("failed to get job states: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printJobStatesJSON(responses)
 		}
 
@@ -85,7 +83,7 @@ func printJobStatesJSON(responses []lib.JobStatesResponse) error {
 		allJobStates = append(allJobStates, response.JobStates...)
 	}
 
-	return cliout.PrintJSONCompact(os.Stdout, map[string]any{
+	return printStructured(map[string]any{
 		"jobstates": allJobStates,
 		"total":     len(allJobStates),
 	})

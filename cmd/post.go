@@ -2,11 +2,9 @@ package cmd
 
 import (
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/sebrandon1/go-dci/lib"
-	"github.com/sebrandon1/go-toolbox/cliout"
 	"github.com/spf13/cobra"
 )
 
@@ -54,7 +52,7 @@ to let DCI auto-select the latest components for a topic.`,
 			return fmt.Errorf("failed to create job: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printCreateJobJSON(response)
 		}
 
@@ -105,7 +103,7 @@ An optional comment can be attached to document the reason for the transition.`,
 			return fmt.Errorf("failed to update job state: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printJobStateJSON(response)
 		}
 
@@ -146,7 +144,7 @@ application/xml, text/plain).`,
 			return fmt.Errorf("failed to upload file: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printUploadFileJSON(response)
 		}
 
@@ -168,7 +166,7 @@ func printCreateJobStdout(response *lib.CreateJobResponse) {
 
 func printCreateJobJSON(response *lib.CreateJobResponse) error {
 	lib.RedactJob(&response.Job)
-	return cliout.PrintJSONCompact(os.Stdout, response)
+	return printStructured(response)
 }
 
 func printJobStateStdout(response *lib.JobStateResponse) {
@@ -184,7 +182,7 @@ func printJobStateStdout(response *lib.JobStateResponse) {
 }
 
 func printJobStateJSON(response *lib.JobStateResponse) error {
-	return cliout.PrintJSONCompact(os.Stdout, response)
+	return printStructured(response)
 }
 
 func printUploadFileStdout(response *lib.UploadFileResponse) {
@@ -199,7 +197,7 @@ func printUploadFileStdout(response *lib.UploadFileResponse) {
 }
 
 func printUploadFileJSON(response *lib.UploadFileResponse) error {
-	return cliout.PrintJSONCompact(os.Stdout, response)
+	return printStructured(response)
 }
 
 func init() {

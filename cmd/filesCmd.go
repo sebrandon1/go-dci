@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/sebrandon1/go-toolbox/cliout"
 	"github.com/spf13/cobra"
 )
 
@@ -46,13 +45,13 @@ to disk.`,
 				return fmt.Errorf("failed to write file: %w", err)
 			}
 			fmt.Printf("File saved to: %s\n", getFileOutputPath)
-		} else if outputFormat == OutputFormatJSON {
+		} else if isMachineReadable() {
 			result := map[string]any{
 				"id":           getFileIDFlag,
 				"content_type": contentType,
 				"size":         len(content),
 			}
-			_ = cliout.PrintJSONCompact(os.Stdout, result)
+			_ = printStructured(result)
 		} else {
 			fmt.Printf("File ID:       %s\n", getFileIDFlag)
 			fmt.Printf("Content-Type:  %s\n", contentType)
@@ -98,9 +97,9 @@ unless --yes is set or output is JSON (automation mode).`,
 			return fmt.Errorf("failed to delete file: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			result := map[string]string{"status": "deleted", "id": deleteFileIDFlag}
-			_ = cliout.PrintJSONCompact(os.Stdout, result)
+			_ = printStructured(result)
 		} else {
 			printStatus("File deleted successfully!")
 		}

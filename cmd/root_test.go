@@ -396,11 +396,11 @@ func TestRequestTuningFlagsArePersistent(t *testing.T) {
 }
 
 func TestPersistentPreRunRejectsInvalidOutputFormat(t *testing.T) {
-	outputFormat = "yaml"
+	outputFormat = "xml"
 	t.Cleanup(func() { outputFormat = OutputFormatStdout })
 
 	err := rootCmd.PersistentPreRunE(rootCmd, nil)
-	assert.ErrorContains(t, err, `invalid output format "yaml"`)
+	assert.ErrorContains(t, err, `invalid output format "xml"`)
 	assert.ErrorContains(t, err, "stdout")
 	assert.ErrorContains(t, err, "json")
 }

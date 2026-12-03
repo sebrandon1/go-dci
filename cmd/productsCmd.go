@@ -2,10 +2,8 @@ package cmd
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/sebrandon1/go-dci/lib"
-	"github.com/sebrandon1/go-toolbox/cliout"
 	"github.com/spf13/cobra"
 )
 
@@ -41,7 +39,7 @@ filter by substring match.`,
 			return fmt.Errorf("failed to get products: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printProductsJSON(responses)
 		}
 
@@ -69,7 +67,7 @@ var getProductCmd = &cobra.Command{
 			return fmt.Errorf("failed to get product: %w", err)
 		}
 
-		if outputFormat == OutputFormatJSON {
+		if isMachineReadable() {
 			return printProductJSON(response)
 		}
 
@@ -103,7 +101,7 @@ func printProductsJSON(responses []lib.ProductsResponse) error {
 	for _, resp := range responses {
 		all = append(all, resp.Products...)
 	}
-	return cliout.PrintJSONCompact(os.Stdout, map[string]any{
+	return printStructured(map[string]any{
 		"products": all,
 		"total":    len(all),
 	})
@@ -121,7 +119,7 @@ func printProductStdout(response *lib.ProductResponse) {
 }
 
 func printProductJSON(response *lib.ProductResponse) error {
-	return cliout.PrintJSONCompact(os.Stdout, response)
+	return printStructured(response)
 }
 
 func init() {
