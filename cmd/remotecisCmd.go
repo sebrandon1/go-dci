@@ -141,7 +141,7 @@ var updateRemoteCICmd = &cobra.Command{
 
 		printStatus("Updating remote CI: %s\n", updateRemoteCIIDFlag)
 
-		response, err := dciClient.UpdateRemoteCI(cmd.Context(), updateRemoteCIIDFlag, updates)
+		response, err := dciClient.UpdateRemoteCI(cmd.Context(), updateRemoteCIIDFlag, updates, ifMatchOptions(cmd)...)
 		if err != nil {
 			return fmt.Errorf("failed to update remote CI: %w", err)
 		}
@@ -186,7 +186,7 @@ unless --yes is set or output is JSON (automation mode).`,
 
 		printStatus("Deleting remote CI: %s\n", deleteRemoteCIIDFlag)
 
-		err = dciClient.DeleteRemoteCI(cmd.Context(), deleteRemoteCIIDFlag)
+		err = dciClient.DeleteRemoteCI(cmd.Context(), deleteRemoteCIIDFlag, ifMatchOptions(cmd)...)
 		if err != nil {
 			return fmt.Errorf("failed to delete remote CI: %w", err)
 		}
@@ -274,10 +274,12 @@ func init() {
 	// update remote CI flags
 	updateRemoteCICmd.PersistentFlags().StringVar(&updateRemoteCIIDFlag, "id", "", "Remote CI ID to update")
 	_ = updateRemoteCICmd.MarkPersistentFlagRequired("id")
+	addIfMatchFlag(updateRemoteCICmd)
 	updateRemoteCICmd.PersistentFlags().StringVar(&updateRemoteCINameFlag, "name", "", "New remote CI name")
 	updateRemoteCICmd.PersistentFlags().StringVar(&updateRemoteCIStateFlag, "state", "", "New remote CI state")
 
 	// delete remote CI flags
 	deleteRemoteCICmd.PersistentFlags().StringVar(&deleteRemoteCIIDFlag, "id", "", "Remote CI ID to delete")
 	_ = deleteRemoteCICmd.MarkPersistentFlagRequired("id")
+	addIfMatchFlag(deleteRemoteCICmd)
 }

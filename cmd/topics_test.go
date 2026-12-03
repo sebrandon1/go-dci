@@ -202,6 +202,61 @@ func TestUpdateTopicCmd_Success(t *testing.T) {
 	assert.Equal(t, "/api/v1/topics/550e8400-e29b-41d4-a716-446655440000", gotPath)
 }
 
+func TestUpdateTopicCmd_IfMatchHeader(t *testing.T) {
+	var gotIfMatch string
+	newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotIfMatch = r.Header.Get("If-Match")
+		_ = json.NewEncoder(w).Encode(lib.TopicResponse{Topic: lib.Topic{ID: "topic-1", Name: "OCP-4.18-GA"}})
+	})
+
+	updateTopicIDFlag = "550e8400-e29b-41d4-a716-446655440000"
+	updateTopicName = "OCP-4.18-GA"
+	t.Cleanup(func() { updateTopicIDFlag, updateTopicName = "", "" })
+
+	if err := updateTopicCmd.Flags().Set("if-match", "etag-abc"); err != nil {
+		t.Fatalf("set if-match: %v", err)
+	}
+	t.Cleanup(func() { _ = updateTopicCmd.Flags().Set("if-match", "") })
+
+	assert.NoError(t, runCommand(updateTopicCmd))
+	assert.Equal(t, "etag-abc", gotIfMatch)
+}
+
+func TestUpdateTopicCmd_NoIfMatchHeaderByDefault(t *testing.T) {
+	var gotIfMatch string
+	newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotIfMatch = r.Header.Get("If-Match")
+		_ = json.NewEncoder(w).Encode(lib.TopicResponse{Topic: lib.Topic{ID: "topic-1", Name: "OCP-4.18-GA"}})
+	})
+
+	updateTopicIDFlag = "550e8400-e29b-41d4-a716-446655440000"
+	updateTopicName = "OCP-4.18-GA"
+	t.Cleanup(func() { updateTopicIDFlag, updateTopicName = "", "" })
+
+	assert.NoError(t, runCommand(updateTopicCmd))
+	assert.Empty(t, gotIfMatch)
+}
+
+func TestDeleteTopicCmd_IfMatchHeader(t *testing.T) {
+	var gotIfMatch string
+	newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotIfMatch = r.Header.Get("If-Match")
+		w.WriteHeader(http.StatusNoContent)
+	})
+
+	deleteTopicIDFlag = "550e8400-e29b-41d4-a716-446655440000"
+	yesFlag = true
+	t.Cleanup(func() { deleteTopicIDFlag = ""; yesFlag = false })
+
+	if err := deleteTopicCmd.Flags().Set("if-match", "etag-xyz"); err != nil {
+		t.Fatalf("set if-match: %v", err)
+	}
+	t.Cleanup(func() { _ = deleteTopicCmd.Flags().Set("if-match", "") })
+
+	assert.NoError(t, runCommand(deleteTopicCmd))
+	assert.Equal(t, "etag-xyz", gotIfMatch)
+}
+
 func TestUpdateTopicCmd_JSONAndDryRun(t *testing.T) {
 	updateTopicIDFlag = "550e8400-e29b-41d4-a716-446655440000"
 	updateTopicName = "OCP-4.18-GA"

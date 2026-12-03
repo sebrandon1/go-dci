@@ -31,6 +31,10 @@ func formatHTTPError(statusCode int, body []byte) error {
 			"  - Try again in a few moments\n" +
 			"  - Check DCI service status\n" +
 			"  - Contact support if the issue persists"
+	case http.StatusConflict, http.StatusPreconditionFailed:
+		guidance = "The resource changed since you read it:\n" +
+			"  - Re-read it to get a fresh etag and retry with --if-match\n" +
+			"  - Without --if-match the update would overwrite the other change"
 	case http.StatusTooManyRequests:
 		guidance = "Rate limited by the DCI API. The client already retried with backoff:\n" +
 			"  - Try again in a few moments\n" +

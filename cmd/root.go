@@ -92,6 +92,20 @@ func listLimit(cmd *cobra.Command) ([]int, error) {
 	return []int{limit}, nil
 }
 
+func addIfMatchFlag(cmd *cobra.Command) {
+	cmd.Flags().String("if-match", "", "ETag from a prior read; rejects the change if the resource changed")
+}
+
+// ifMatchOptions returns the request options for --if-match, or nil when the
+// flag is unset so the request carries no precondition.
+func ifMatchOptions(cmd *cobra.Command) []lib.RequestOption {
+	etag, err := cmd.Flags().GetString("if-match")
+	if err != nil || etag == "" {
+		return nil
+	}
+	return []lib.RequestOption{lib.WithIfMatch(etag)}
+}
+
 // confirmDeletion prompts the user to confirm a deletion operation.
 // Returns true if the user confirms (or --yes flag is set), false otherwise.
 // Skips prompt if output format is JSON (assumes automation).

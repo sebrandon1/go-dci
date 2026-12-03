@@ -53,6 +53,18 @@ func TestFormatHTTPError(t *testing.T) {
 			guidancePhrase: "DCI server error.",
 		},
 		{
+			name:           "conflict",
+			status:         409,
+			statusText:     "Conflict",
+			guidancePhrase: "The resource changed since you read it",
+		},
+		{
+			name:           "precondition failed",
+			status:         412,
+			statusText:     "Precondition Failed",
+			guidancePhrase: "The resource changed since you read it",
+		},
+		{
 			name:           "too many requests",
 			status:         429,
 			statusText:     "Too Many Requests",

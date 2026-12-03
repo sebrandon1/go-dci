@@ -122,7 +122,7 @@ var updateComponentCmd = &cobra.Command{
 
 		printStatus("Updating component: %s\n", updateComponentIDFlag)
 
-		response, err := dciClient.UpdateComponent(cmd.Context(), updateComponentIDFlag, updates)
+		response, err := dciClient.UpdateComponent(cmd.Context(), updateComponentIDFlag, updates, ifMatchOptions(cmd)...)
 		if err != nil {
 			return fmt.Errorf("failed to update component: %w", err)
 		}
@@ -168,7 +168,7 @@ unless --yes is set or output is JSON (automation mode).`,
 
 		printStatus("Deleting component: %s\n", deleteComponentIDFlag)
 
-		err = dciClient.DeleteComponent(cmd.Context(), deleteComponentIDFlag)
+		err = dciClient.DeleteComponent(cmd.Context(), deleteComponentIDFlag, ifMatchOptions(cmd)...)
 		if err != nil {
 			return fmt.Errorf("failed to delete component: %w", err)
 		}
@@ -228,6 +228,7 @@ func init() {
 	// update component flags
 	updateComponentCmd.PersistentFlags().StringVar(&updateComponentIDFlag, "id", "", "Component ID to update")
 	_ = updateComponentCmd.MarkPersistentFlagRequired("id")
+	addIfMatchFlag(updateComponentCmd)
 	updateComponentCmd.PersistentFlags().StringVar(&updateComponentName, "name", "", "New component name")
 	updateComponentCmd.PersistentFlags().StringVar(&updateComponentState, "state", "", "New component state")
 	updateComponentCmd.PersistentFlags().StringVar(&updateComponentVersion, "version", "", "New component version")
@@ -236,4 +237,5 @@ func init() {
 	// delete component flags
 	deleteComponentCmd.PersistentFlags().StringVar(&deleteComponentIDFlag, "id", "", "Component ID to delete")
 	_ = deleteComponentCmd.MarkPersistentFlagRequired("id")
+	addIfMatchFlag(deleteComponentCmd)
 }
