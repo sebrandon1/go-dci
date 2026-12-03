@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"io"
 	"os"
 
 	"github.com/spf13/cobra"
@@ -35,28 +36,40 @@ to disk.`,
 
 		printStatus("Downloading file with ID: %s\n", getFileIDFlag)
 
-		content, contentType, err := dciClient.GetFile(cmd.Context(), getFileIDFlag)
-		if err != nil {
-			return fmt.Errorf("failed to get file: %w", err)
-		}
-
 		if getFileOutputPath != "" {
-			if err := os.WriteFile(getFileOutputPath, content, 0600); err != nil {
+			// #nosec G304 -- getFileOutputPath is explicitly supplied by the user as the destination.
+			file, err := os.OpenFile(getFileOutputPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
+			if err != nil {
 				return fmt.Errorf("failed to write file: %w", err)
 			}
-			fmt.Printf("File saved to: %s\n", getFileOutputPath)
-		} else if isMachineReadable() {
-			result := map[string]any{
-				"id":           getFileIDFlag,
-				"content_type": contentType,
-				"size":         len(content),
+			_, _, err = dciClient.GetFileTo(cmd.Context(), getFileIDFlag, file)
+			closeErr := file.Close()
+			if err != nil {
+				return fmt.Errorf("failed to get file: %w", err)
 			}
-			_ = printStructured(result)
+			if closeErr != nil {
+				return fmt.Errorf("failed to write file: %w", closeErr)
+			}
+			fmt.Printf("File saved to: %s\n", getFileOutputPath)
 		} else {
-			fmt.Printf("File ID:       %s\n", getFileIDFlag)
-			fmt.Printf("Content-Type:  %s\n", contentType)
-			fmt.Printf("Size:          %d bytes\n", len(content))
-			fmt.Println("Use --output-path <path> to save the file content")
+			// Metadata mode still streams the body, discarding it while counting.
+			contentType, size, err := dciClient.GetFileTo(cmd.Context(), getFileIDFlag, io.Discard)
+			if err != nil {
+				return fmt.Errorf("failed to get file: %w", err)
+			}
+			if isMachineReadable() {
+				result := map[string]any{
+					"id":           getFileIDFlag,
+					"content_type": contentType,
+					"size":         size,
+				}
+				_ = printStructured(result)
+			} else {
+				fmt.Printf("File ID:       %s\n", getFileIDFlag)
+				fmt.Printf("Content-Type:  %s\n", contentType)
+				fmt.Printf("Size:          %d bytes\n", size)
+				fmt.Println("Use --output-path <path> to save the file content")
+			}
 		}
 
 		return nil

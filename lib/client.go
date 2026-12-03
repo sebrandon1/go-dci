@@ -197,12 +197,17 @@ func (c *Client) doRequest(ctx context.Context, method, reqURL string, body []by
 		payloadHash = hex.EncodeToString(hash[:])
 	}
 
-	signer := signerv4.NewSigner()
-	creds := aws.Credentials{AccessKeyID: c.AccessKey, SecretAccessKey: c.SecretKey}
-	if err := signer.SignHTTP(ctx, creds, req, payloadHash, serviceName, awsRegion, time.Now()); err != nil {
+	if err := c.signRequest(req, payloadHash); err != nil {
 		return nil, err
 	}
 
+	return c.doRetry(ctx, req)
+}
+
+// doRetry runs req under the shared retry policy and maps exhausted retryable
+// statuses back into responses so callers keep the DCI-formatted error.
+func (c *Client) doRetry(ctx context.Context, req *http.Request) (*http.Response, error) {
+	method, reqURL := req.Method, req.URL.String()
 	start := time.Now()
 	resp, err := retry.Do(ctx, c.httpClient, req,
 		retry.WithMaxAttempts(c.MaxRetries),
@@ -1041,29 +1046,47 @@ func (c *Client) GetJobStates(ctx context.Context, jobID string, limits ...int) 
 	}, limits...)
 }
 
+// signRequest applies AWS SigV4 to req using precomputed-payload-hash.
+func (c *Client) signRequest(req *http.Request, payloadHash string) error {
+	signer := signerv4.NewSigner()
+	creds := aws.Credentials{AccessKeyID: c.AccessKey, SecretAccessKey: c.SecretKey}
+	return signer.SignHTTP(req.Context(), creds, req, payloadHash, serviceName, awsRegion, time.Now())
+}
+
 // GetFile downloads a file's content by ID from DCI. The /files/{id}
 // endpoint only returns metadata; the bytes come from /files/{id}/content.
+// It buffers the whole file in memory; use GetFileTo to stream it instead.
 func (c *Client) GetFile(ctx context.Context, fileID string) ([]byte, string, error) {
+	var buf bytes.Buffer
+	contentType, _, err := c.GetFileTo(ctx, fileID, &buf)
+	if err != nil {
+		return nil, "", err
+	}
+	return buf.Bytes(), contentType, nil
+}
+
+// GetFileTo streams a file's content by ID from DCI into w without buffering
+// it in memory. It returns the response Content-Type and the bytes written.
+func (c *Client) GetFileTo(ctx context.Context, fileID string, w io.Writer) (string, int64, error) {
 	reqURL := resourceSubURL(c.BaseURL, "files", fileID, "content")
 	httpResponse, err := c.doRequest(ctx, http.MethodGet, reqURL, nil, nil)
 	if err != nil {
-		return nil, "", fmt.Errorf("error getting file: %w", err)
+		return "", 0, fmt.Errorf("error getting file: %w", err)
 	}
 
 	defer func() { _ = httpResponse.Body.Close() }()
 
 	if httpResponse.StatusCode != http.StatusOK {
 		body := []byte(httpx.ReadErrorBody(httpResponse.Body, httpx.DefaultMaxErrorBodyBytes))
-		return nil, "", formatHTTPError(httpResponse.StatusCode, body)
+		return "", 0, formatHTTPError(httpResponse.StatusCode, body)
 	}
 
-	content, err := io.ReadAll(httpResponse.Body)
+	written, err := io.Copy(w, httpResponse.Body)
 	if err != nil {
-		return nil, "", fmt.Errorf("error reading file content: %w", err)
+		return "", written, fmt.Errorf("error reading file content: %w", err)
 	}
 
-	contentType := httpResponse.Header.Get("Content-Type")
-	return content, contentType, nil
+	return httpResponse.Header.Get("Content-Type"), written, nil
 }
 
 // DeleteFile deletes a file from DCI
@@ -1077,17 +1100,70 @@ func (c *Client) DeleteFile(ctx context.Context, fileID string, opts ...RequestO
 	return decodeResponse(httpResponse, nil, http.StatusNoContent, http.StatusOK)
 }
 
-// UploadFile uploads a file (e.g., test results) to a job in DCI
+// UploadFile uploads a file (e.g., test results) to a job in DCI. The file is
+// hashed in a first streaming pass and then streamed from disk, so its size is
+// not bounded by memory. GetBody reopens the file for each retry, so the
+// request keeps the client's retry policy without buffering the body.
 func (c *Client) UploadFile(ctx context.Context, jobID, filePath, mimeType string) (*UploadFileResponse, error) {
 	// #nosec G304 -- filePath is explicitly supplied by the local caller as the file to upload.
-	fileContent, err := os.ReadFile(filePath)
+	file, err := os.Open(filePath)
 	if err != nil {
 		return nil, fmt.Errorf("error reading file: %w", err)
 	}
+	defer func() { _ = file.Close() }()
 
-	fileName := filepath.Base(filePath)
+	hash := sha256.New()
+	size, err := io.Copy(hash, file)
+	if err != nil {
+		return nil, fmt.Errorf("error reading file: %w", err)
+	}
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		return nil, fmt.Errorf("error rewinding file: %w", err)
+	}
 
-	return c.uploadFileContent(ctx, c.BaseURL+"/files", fileContent, jobID, fileName, mimeType)
+	headers := map[string]string{
+		"DCI-JOB-ID":   jobID,
+		"DCI-NAME":     filepath.Base(filePath),
+		"DCI-MIME":     mimeType,
+		"Content-Type": "application/octet-stream",
+	}
+
+	// #nosec G304 -- filePath is the file supplied to UploadFile.
+	reopen := func() (io.ReadCloser, error) { return os.Open(filePath) }
+
+	return c.uploadStream(ctx, c.BaseURL+"/files", file, size, hex.EncodeToString(hash.Sum(nil)), reopen, headers)
+}
+
+// uploadStream sends a replayable body under the shared retry policy. reopen
+// must return a fresh reader positioned at the start of the payload.
+func (c *Client) uploadStream(ctx context.Context, reqURL string, body io.ReadCloser, contentLength int64, payloadHash string, reopen func() (io.ReadCloser, error), headers map[string]string) (*UploadFileResponse, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, reqURL, body)
+	if err != nil {
+		return nil, fmt.Errorf("error building file upload request: %w", err)
+	}
+	req.ContentLength = contentLength
+	req.GetBody = reopen
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	if req.Header.Get("User-Agent") == "" {
+		req.Header.Set("User-Agent", UserAgent)
+	}
+	if err := c.signRequest(req, payloadHash); err != nil {
+		return nil, fmt.Errorf("error signing file upload request: %w", err)
+	}
+
+	httpResponse, err := c.doRetry(ctx, req)
+	if err != nil {
+		return nil, fmt.Errorf("error uploading file: %w", err)
+	}
+
+	var response UploadFileResponse
+	if err := decodeResponse(httpResponse, &response, http.StatusCreated); err != nil {
+		return nil, err
+	}
+
+	return &response, nil
 }
 
 // UploadFileContent uploads file content directly (without reading from disk) to a job in DCI

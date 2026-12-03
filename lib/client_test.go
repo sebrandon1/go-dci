@@ -4,12 +4,15 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -2392,6 +2395,41 @@ func TestGetFile_Success(t *testing.T) {
 	assert.Equal(t, expectedContentType, contentType)
 }
 
+func TestGetFileTo_Streams(t *testing.T) {
+	expectedContent := []byte("streamed file content")
+	var buf bytes.Buffer
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/files/file-123/content", r.URL.Path)
+		w.Header().Set("Content-Type", "application/pdf")
+		_, err := w.Write(expectedContent)
+		assert.NoError(t, err)
+	}))
+	defer server.Close()
+
+	client := newTestClient(server.URL)
+	contentType, size, err := client.GetFileTo(context.Background(), "file-123", &buf)
+	assert.NoError(t, err)
+	assert.Equal(t, "application/pdf", contentType)
+	assert.Equal(t, int64(len(expectedContent)), size)
+	assert.Equal(t, expectedContent, buf.Bytes())
+}
+
+func TestGetFileTo_Error(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+		_, err := w.Write([]byte(`{"error": "boom"}`))
+		assert.NoError(t, err)
+	}))
+	defer server.Close()
+
+	client := newTestClient(server.URL)
+	contentType, size, err := client.GetFileTo(context.Background(), "file-123", io.Discard)
+	assert.Error(t, err)
+	assert.Empty(t, contentType)
+	assert.Zero(t, size)
+}
+
 func TestGetFile_Error(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
@@ -2443,6 +2481,11 @@ func TestUploadFile_Success(t *testing.T) {
 		assert.Equal(t, "test.xml", r.Header.Get("DCI-NAME"))
 		assert.Equal(t, "application/xml", r.Header.Get("DCI-MIME"))
 
+		body, err := io.ReadAll(r.Body)
+		assert.NoError(t, err)
+		assert.Equal(t, "<test>content</test>", string(body))
+		assert.Equal(t, int64(len(body)), r.ContentLength)
+
 		response := UploadFileResponse{}
 		response.File.ID = "file-456"
 		response.File.JobID = "job-123"
@@ -2451,7 +2494,7 @@ func TestUploadFile_Success(t *testing.T) {
 
 		w.WriteHeader(http.StatusCreated)
 		w.Header().Set("Content-Type", "application/json")
-		err := json.NewEncoder(w).Encode(response)
+		err = json.NewEncoder(w).Encode(response)
 		assert.NoError(t, err)
 	}))
 	defer server.Close()
@@ -2468,6 +2511,48 @@ func TestUploadFile_Success(t *testing.T) {
 	assert.Equal(t, "file-456", result.File.ID)
 	assert.Equal(t, "job-123", result.File.JobID)
 	assert.Equal(t, "test.xml", result.File.Name)
+}
+
+// failOnceTransport fails the first round trip with a transport error, then
+// delegates to its base transport.
+type failOnceTransport struct {
+	base  http.RoundTripper
+	calls int32
+}
+
+func (t *failOnceTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if atomic.AddInt32(&t.calls, 1) == 1 {
+		return nil, errors.New("simulated connection reset")
+	}
+	return t.base.RoundTrip(req)
+}
+
+func TestUploadFile_RetriesByReopeningFile(t *testing.T) {
+	var receivedBodies []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		assert.NoError(t, err)
+		receivedBodies = append(receivedBodies, string(body))
+		w.WriteHeader(http.StatusCreated)
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(UploadFileResponse{})
+	}))
+	defer server.Close()
+
+	tmpDir := t.TempDir()
+	filePath := filepath.Join(tmpDir, "results.xml")
+	content := "<testsuites><testsuite/></testsuites>"
+	assert.NoError(t, os.WriteFile(filePath, []byte(content), 0600))
+
+	client := newTestClient(server.URL)
+	transport := &failOnceTransport{base: http.DefaultTransport}
+	client.httpClient = &http.Client{Transport: transport}
+	client.MaxRetries = 2
+
+	_, err := client.UploadFile(context.Background(), "job-123", filePath, "application/xml")
+	assert.NoError(t, err)
+	assert.Equal(t, int32(2), atomic.LoadInt32(&transport.calls), "transport should be retried once")
+	assert.Equal(t, []string{content}, receivedBodies, "the retried request must carry the full file")
 }
 
 func TestUploadFile_FileNotFound(t *testing.T) {
