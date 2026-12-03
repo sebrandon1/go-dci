@@ -170,9 +170,9 @@ environment variable (comma-separated, e.g. "4.16,4.17,4.18").`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		printStatus("Getting all jobs from DCI that are %s days old\n", ageInDays)
 
-		daysBackLimit, err := strconv.Atoi(ageInDays)
+		daysBackLimit, err := parseAge(ageInDays)
 		if err != nil {
-			return fmt.Errorf("invalid age value '%s': %v", ageInDays, err)
+			return err
 		}
 
 		jobsResponses, err := dciClient.GetJobs(cmd.Context(), daysBackLimit)
@@ -314,9 +314,9 @@ specific range. The two approaches are mutually exclusive.`,
 		} else {
 			printStatus("Getting all jobs from DCI that are %s days old\n", ageInDays)
 
-			daysBackLimit, err := strconv.Atoi(ageInDays)
+			daysBackLimit, err := parseAge(ageInDays)
 			if err != nil {
-				return fmt.Errorf("invalid age value '%s': %v", ageInDays, err)
+				return err
 			}
 
 			jobsResponses, err = dciClient.GetJobs(cmd.Context(), daysBackLimit, limits...)
@@ -636,6 +636,18 @@ func printTopicsJSON(topicsResponses []lib.TopicsResponse) error {
 		"topics": allTopics,
 		"total":  len(allTopics),
 	})
+}
+
+// parseAge parses the --age flag into a positive number of days.
+func parseAge(value string) (int, error) {
+	days, err := strconv.Atoi(value)
+	if err != nil {
+		return 0, fmt.Errorf("invalid age value '%s': %v", value, err)
+	}
+	if days <= 0 {
+		return 0, fmt.Errorf("--age must be a positive integer")
+	}
+	return days, nil
 }
 
 func init() {

@@ -9,13 +9,16 @@ These persistent flags are accepted by every command:
   -q, --quiet                   Suppress non-essential output
   -v, --verbose                 Show verbose output (HTTP requests, timing)
       --dry-run                 Show what would happen without executing
-  -o, --output string           Output format (json) - default is stdout (default "stdout")
+  -o, --output string           Output format: stdout or json (default "stdout")
       --request-timeout duration  HTTP request timeout (default 30s)
       --max-retries int         Maximum retry attempts for retryable requests (default 3)
 ```
 
 `--request-timeout` must be greater than zero and `--max-retries` must be zero or
 greater. Both default to the library defaults, so omitting them changes nothing.
+
+`--output` accepts only `stdout` or `json`; any other value is rejected before a
+request is made. `--age` must be a positive integer.
 
 ```bash
 # Allow slow queries more time, and fail fast instead of retrying
