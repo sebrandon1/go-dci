@@ -78,6 +78,24 @@ func main() {
 | [Troubleshooting](docs/troubleshooting/) | Common issues and solutions |
 | [Examples](examples/) | Runnable example programs |
 
+## Cryptography
+
+go-dci speaks TLS to the DCI API over Go's standard library and relies on the
+Go 1.27 TLS defaults:
+
+- **Key establishment:** TLS 1.3 with the hybrid `X25519MLKEM768` group
+  (post-quantum ML-KEM-768 combined with X25519). The client does not set
+  `TLSClientConfig` or `CurvePreferences`, so this default applies.
+- **Symmetric crypto:** SHA-256 payload hashing and HMAC-SHA256 request
+  signing (AWS SigV4). These remain quantum-resistant.
+- **No application-managed asymmetric crypto** (no RSA, ECDSA, or JWT
+  signing) and **no certificates managed by this client**.
+
+`lib/pqc_test.go` is a regression guard: it fails if a custom
+`TLSClientConfig` is introduced or if the default TLS handshake stops
+negotiating `X25519MLKEM768` (for example after a `go` directive downgrade
+or `GODEBUG=tlsmlkem=0`).
+
 ## Common Usage Examples
 
 ### Query Recent Jobs
