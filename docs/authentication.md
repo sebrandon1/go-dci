@@ -8,7 +8,10 @@ All API commands require DCI RemoteCI credentials. You can obtain credentials fr
 go-dci config set --accesskey <your-access-key> --secretkey <your-secret-key>
 ```
 
-This creates a `.go-dci-config.yaml` file in the current directory.
+This stores the credentials in `$XDG_CONFIG_HOME/go-dci/config.yaml` (default
+`~/.config/go-dci/config.yaml`) with the keys `accesskey` and `secretkey`. A
+legacy `.go-dci-config.yaml` in the current directory is still read if the new
+file does not exist.
 
 ```
 Usage:

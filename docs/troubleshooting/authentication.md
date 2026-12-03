@@ -16,7 +16,9 @@ Error: missing access key or secret key
    ```bash
    go-dci config set --accesskey <your-access-key> --secretkey <your-secret-key>
    ```
-   This creates `.go-dci-config.yaml` in the current directory.
+   This stores the credentials in `$XDG_CONFIG_HOME/go-dci/config.yaml`
+   (default `~/.config/go-dci/config.yaml`). A legacy `.go-dci-config.yaml` in
+   the current directory is still read if the new file does not exist.
 
 2. Or set environment variables:
    ```bash

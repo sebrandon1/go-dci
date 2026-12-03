@@ -4,7 +4,7 @@ This tutorial walks you through the basics of using the go-dci library to intera
 
 ## Prerequisites
 
-- Go 1.21 or later
+- Go 1.27 or later
 - DCI RemoteCI credentials (access key and secret key)
 - Access to the DCI platform
 
@@ -40,14 +40,19 @@ export GO_DCI_ACCESSKEY="your-access-key"
 export GO_DCI_SECRETKEY="your-secret-key"
 ```
 
-### Option B: Config File
+### Option B: Config File (CLI only)
 
-Create a `.go-dci-config.yaml` file:
+The CLI stores credentials at `$XDG_CONFIG_HOME/go-dci/config.yaml` (default
+`~/.config/go-dci/config.yaml`) with the keys `accesskey` and `secretkey`. Write
+to it with `go-dci config set`:
 
-```yaml
-dci_client_id: "your-access-key"
-dci_api_secret: "your-secret-key"
+```bash
+go-dci config set --accesskey "your-access-key" --secretkey "your-secret-key"
 ```
+
+The library does not read this file itself; `lib.NewClient` takes the
+credentials as arguments, so pass the values from the environment (Option A) or
+from your own configuration loader.
 
 ## Step 4: Initialize the Client
 

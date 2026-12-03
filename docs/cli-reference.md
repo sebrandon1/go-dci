@@ -46,6 +46,24 @@ metadata (such as `total`) below the table.
 go-dci jobs -d 30 --request-timeout 2m --max-retries 1
 ```
 
+## Configuration Commands
+
+Credentials are stored at `$XDG_CONFIG_HOME/go-dci/config.yaml` (default
+`~/.config/go-dci/config.yaml`).
+
+```bash
+# Store one or both credentials
+go-dci config set --accesskey <key> --secretkey <secret>
+
+# Show the configuration (credential values are masked to the last 4 characters)
+go-dci config view
+
+# Remove a key
+go-dci config unset --key accesskey
+```
+
+See [Authentication](authentication.md) for environment-variable alternatives.
+
 ## Optimistic Concurrency (`--if-match`)
 
 Every `update-*` and `delete-*` command (except `update-job-state`) accepts
@@ -81,7 +99,7 @@ Usage:
 Flags:
   -h, --help            help for topics
       --limit int       Maximum records to return (must be positive; omitted means unlimited)
-  -o, --output string   Output format (json) - default is stdout (default "stdout")
+  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 Example output:
@@ -111,7 +129,7 @@ Usage:
 
 Flags:
   -h, --help            help for identity
-  -o, --output string   Output format (json) - default is stdout (default "stdout")
+  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 Example output:
@@ -150,7 +168,7 @@ Flags:
   -d, --age string      Age in days
   -h, --help            help for jobs
       --limit int       Maximum records to return (must be positive; omitted means unlimited)
-  -o, --output string   Output format (json) - default is stdout (default "stdout")
+  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 Example output:
@@ -185,7 +203,7 @@ Usage:
 Flags:
   -d, --age string      Age in days
   -h, --help            help for ocpcount
-  -o, --output string   Output format (json) - default is stdout (default "stdout")
+  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 ## `componenttypes` — List Component Types
@@ -210,7 +228,7 @@ Usage:
 Flags:
   -h, --help            help for componenttypes
       --limit int       Maximum records to return (must be positive; omitted means unlimited)
-  -o, --output string   Output format (json) - default is stdout (default "stdout")
+  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 Example output:
@@ -248,7 +266,7 @@ Usage:
 Flags:
   -h, --help            help for components
       --limit int       Maximum records to return (must be positive; omitted means unlimited)
-  -o, --output string   Output format (json) - default is stdout (default "stdout")
+  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
   -t, --topic string    Filter components by topic ID
 ```
 
@@ -287,7 +305,7 @@ Flags:
       --comment string      Optional comment for the job
       --components string   Comma-separated list of component IDs
   -h, --help                help for create-job
-  -o, --output string       Output format (json) - default is stdout (default "stdout")
+  -o, --output string       Output format: stdout, json, yaml, or table (default "stdout")
       --topic-id string     Topic ID for the job (required)
 ```
 
@@ -330,7 +348,7 @@ Flags:
       --comment string   Optional comment for the state change
   -h, --help             help for update-job-state
       --job-id string    Job ID to update (required)
-  -o, --output string    Output format (json) - default is stdout (default "stdout")
+  -o, --output string    Output format: stdout, json, yaml, or table (default "stdout")
       --status string    New status (pre-run, running, success, failure, etc.) (required)
 ```
 
@@ -372,7 +390,7 @@ Flags:
   -h, --help            help for upload-file
       --job-id string   Job ID to attach the file to (required)
       --mime string     MIME type of the file (default "application/junit")
-  -o, --output string   Output format (json) - default is stdout (default "stdout")
+  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 Example output:
@@ -410,7 +428,7 @@ Usage:
 Flags:
   -h, --help            help for topic
       --id string       Topic ID (required)
-  -o, --output string   Output format (json) - default is stdout (default "stdout")
+  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 ### `create-topic` — Create Topic
@@ -436,7 +454,7 @@ Flags:
       --component-types string   Comma-separated list of component type names
   -h, --help                     help for create-topic
       --name string              Topic name (required)
-  -o, --output string            Output format (json) - default is stdout (default "stdout")
+  -o, --output string            Output format: stdout, json, yaml, or table (default "stdout")
       --product-id string        Product ID (required)
 ```
 
@@ -465,8 +483,9 @@ Usage:
 Flags:
   -h, --help             help for update-topic
       --id string        Topic ID to update (required)
+      --if-match string  ETag from a prior read; rejects the change if the resource changed
       --name string      New topic name
-  -o, --output string    Output format (json) - default is stdout (default "stdout")
+  -o, --output string    Output format: stdout, json, yaml, or table (default "stdout")
       --state string     New state (active/inactive)
 ```
 
@@ -489,7 +508,8 @@ Usage:
 Flags:
   -h, --help             help for delete-topic
       --id string        Topic ID to delete (required)
-  -o, --output string    Output format (json) - default is stdout (default "stdout")
+      --if-match string  ETag from a prior read; rejects the change if the resource changed
+  -o, --output string    Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 ### `topic-components` — List Topic Components
@@ -515,7 +535,7 @@ Flags:
   -h, --help            help for topic-components
       --id string       Topic ID
       --limit int       Maximum records to return (must be positive; omitted means unlimited)
-  -o, --output string   Output format (json) - default is stdout (default "stdout")
+  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 ## Components
@@ -539,7 +559,7 @@ Usage:
 Flags:
   -h, --help            help for component
       --id string       Component ID (required)
-  -o, --output string   Output format (json) - default is stdout (default "stdout")
+  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 ### `create-component` — Create Component
@@ -561,7 +581,7 @@ Usage:
 Flags:
   -h, --help             help for create-component
       --name string      Component name (required)
-  -o, --output string    Output format (json) - default is stdout (default "stdout")
+  -o, --output string    Output format: stdout, json, yaml, or table (default "stdout")
       --topic-id string  Topic ID (required)
       --type string      Component type (required)
       --version string   Component version
@@ -589,8 +609,9 @@ Usage:
 Flags:
   -h, --help             help for update-component
       --id string        Component ID to update (required)
+      --if-match string  ETag from a prior read; rejects the change if the resource changed
       --name string      New component name
-  -o, --output string    Output format (json) - default is stdout (default "stdout")
+  -o, --output string    Output format: stdout, json, yaml, or table (default "stdout")
       --state string     New state (active/inactive)
       --tags string      Comma-separated list of tags
       --version string   New version
@@ -615,7 +636,8 @@ Usage:
 Flags:
   -h, --help             help for delete-component
       --id string        Component ID to delete (required)
-  -o, --output string    Output format (json) - default is stdout (default "stdout")
+      --if-match string  ETag from a prior read; rejects the change if the resource changed
+  -o, --output string    Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 ## Component Types
@@ -639,7 +661,7 @@ Usage:
 Flags:
   -h, --help            help for componenttype
       --id string       Component type ID (required)
-  -o, --output string   Output format (json) - default is stdout (default "stdout")
+  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 ### `create-componenttype` — Create Component Type
@@ -661,7 +683,7 @@ Usage:
 Flags:
   -h, --help            help for create-componenttype
       --name string     Component type name (required)
-  -o, --output string   Output format (json) - default is stdout (default "stdout")
+  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 ### `update-componenttype` — Update Component Type
@@ -686,8 +708,9 @@ Usage:
 Flags:
   -h, --help             help for update-componenttype
       --id string        Component type ID to update (required)
+      --if-match string  ETag from a prior read; rejects the change if the resource changed
       --name string      New component type name
-  -o, --output string    Output format (json) - default is stdout (default "stdout")
+  -o, --output string    Output format: stdout, json, yaml, or table (default "stdout")
       --state string     New state (active/inactive)
 ```
 
@@ -710,7 +733,8 @@ Usage:
 Flags:
   -h, --help             help for delete-componenttype
       --id string        Component type ID to delete (required)
-  -o, --output string    Output format (json) - default is stdout (default "stdout")
+      --if-match string  ETag from a prior read; rejects the change if the resource changed
+  -o, --output string    Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 ## Jobs
@@ -734,7 +758,7 @@ Usage:
 Flags:
   -h, --help            help for job
       --id string       Job ID (required)
-  -o, --output string   Output format (json) - default is stdout (default "stdout")
+  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 ### `update-job` — Update Job
@@ -760,7 +784,8 @@ Flags:
       --comment string   New job comment
   -h, --help             help for update-job
       --id string        Job ID to update (required)
-  -o, --output string    Output format (json) - default is stdout (default "stdout")
+      --if-match string  ETag from a prior read; rejects the change if the resource changed
+  -o, --output string    Output format: stdout, json, yaml, or table (default "stdout")
       --status string    New job status
 ```
 
@@ -783,7 +808,8 @@ Usage:
 Flags:
   -h, --help             help for delete-job
       --id string        Job ID to delete (required)
-  -o, --output string    Output format (json) - default is stdout (default "stdout")
+      --if-match string  ETag from a prior read; rejects the change if the resource changed
+  -o, --output string    Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 ### `schedule-job` — Schedule Job with Component Selection
@@ -808,7 +834,7 @@ Usage:
 Flags:
       --comment string    Optional comment for the job
   -h, --help              help for schedule-job
-  -o, --output string     Output format (json) - default is stdout (default "stdout")
+  -o, --output string     Output format: stdout, json, yaml, or table (default "stdout")
       --topic-id string   Topic ID for the job (required)
 ```
 
@@ -831,7 +857,7 @@ Usage:
 Flags:
   -h, --help            help for job-files
       --id string       Job ID
-  -o, --output string   Output format (json) - default is stdout (default "stdout")
+  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 ## Job States
@@ -859,7 +885,7 @@ Flags:
   -h, --help            help for jobstates
       --limit int       Maximum records to return (must be positive; omitted means unlimited)
       --job-id string   Job ID (required)
-  -o, --output string   Output format (json) - default is stdout (default "stdout")
+  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 ## Files
@@ -883,7 +909,7 @@ Usage:
 Flags:
   -h, --help            help for file
       --id string       File ID (required)
-  -o, --output string   Output format (json) - default is stdout (default "stdout")
+  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 ### `delete-file` — Delete File
@@ -905,7 +931,8 @@ Usage:
 Flags:
   -h, --help             help for delete-file
       --id string        File ID to delete (required)
-  -o, --output string    Output format (json) - default is stdout (default "stdout")
+      --if-match string  ETag from a prior read; rejects the change if the resource changed
+  -o, --output string    Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 ## Remote CIs
@@ -932,7 +959,7 @@ Usage:
 Flags:
   -h, --help            help for remotecis
       --limit int       Maximum records to return (must be positive; omitted means unlimited)
-  -o, --output string   Output format (json) - default is stdout (default "stdout")
+  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 ### `remoteci` — Get Remote CI by ID
@@ -954,7 +981,7 @@ Usage:
 Flags:
   -h, --help            help for remoteci
       --id string       Remote CI ID (required)
-  -o, --output string   Output format (json) - default is stdout (default "stdout")
+  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 ### `create-remoteci` — Create Remote CI
@@ -976,7 +1003,7 @@ Usage:
 Flags:
   -h, --help             help for create-remoteci
       --name string      Remote CI name (required)
-  -o, --output string    Output format (json) - default is stdout (default "stdout")
+  -o, --output string    Output format: stdout, json, yaml, or table (default "stdout")
       --team-id string   Team ID (required)
 ```
 
@@ -1002,8 +1029,9 @@ Usage:
 Flags:
   -h, --help             help for update-remoteci
       --id string        Remote CI ID to update (required)
+      --if-match string  ETag from a prior read; rejects the change if the resource changed
       --name string      New remote CI name
-  -o, --output string    Output format (json) - default is stdout (default "stdout")
+  -o, --output string    Output format: stdout, json, yaml, or table (default "stdout")
       --state string     New state (active/inactive)
 ```
 
@@ -1026,7 +1054,8 @@ Usage:
 Flags:
   -h, --help             help for delete-remoteci
       --id string        Remote CI ID to delete (required)
-  -o, --output string    Output format (json) - default is stdout (default "stdout")
+      --if-match string  ETag from a prior read; rejects the change if the resource changed
+  -o, --output string    Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 ## Teams
@@ -1053,7 +1082,7 @@ Usage:
 Flags:
   -h, --help            help for teams
       --limit int       Maximum records to return (must be positive; omitted means unlimited)
-  -o, --output string   Output format (json) - default is stdout (default "stdout")
+  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 ### `team` — Get Team by ID
@@ -1075,7 +1104,7 @@ Usage:
 Flags:
   -h, --help            help for team
       --id string       Team ID (required)
-  -o, --output string   Output format (json) - default is stdout (default "stdout")
+  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 ### `create-team` — Create Team
@@ -1097,7 +1126,7 @@ Usage:
 Flags:
   -h, --help            help for create-team
       --name string     Team name (required)
-  -o, --output string   Output format (json) - default is stdout (default "stdout")
+  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 ### `update-team` — Update Team
@@ -1122,8 +1151,9 @@ Usage:
 Flags:
   -h, --help             help for update-team
       --id string        Team ID to update (required)
+      --if-match string  ETag from a prior read; rejects the change if the resource changed
       --name string      New team name
-  -o, --output string    Output format (json) - default is stdout (default "stdout")
+  -o, --output string    Output format: stdout, json, yaml, or table (default "stdout")
       --state string     New state (active/inactive)
 ```
 
@@ -1146,7 +1176,8 @@ Usage:
 Flags:
   -h, --help             help for delete-team
       --id string        Team ID to delete (required)
-  -o, --output string    Output format (json) - default is stdout (default "stdout")
+      --if-match string  ETag from a prior read; rejects the change if the resource changed
+  -o, --output string    Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 ## Users
@@ -1173,7 +1204,7 @@ Usage:
 Flags:
   -h, --help            help for users
       --limit int       Maximum records to return (must be positive; omitted means unlimited)
-  -o, --output string   Output format (json) - default is stdout (default "stdout")
+  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 ### `user` — Get User by ID
@@ -1195,7 +1226,7 @@ Usage:
 Flags:
   -h, --help            help for user
       --id string       User ID (required)
-  -o, --output string   Output format (json) - default is stdout (default "stdout")
+  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 ### `create-user` — Create User
@@ -1219,7 +1250,7 @@ Flags:
       --fullname string   User full name (required)
   -h, --help              help for create-user
       --name string       Username (required)
-  -o, --output string     Output format (json) - default is stdout (default "stdout")
+  -o, --output string     Output format: stdout, json, yaml, or table (default "stdout")
       --password string   User password (required)
       --team-id string    Team ID (required)
 ```
@@ -1248,8 +1279,9 @@ Flags:
       --fullname string   New full name
   -h, --help              help for update-user
       --id string         User ID to update (required)
+      --if-match string   ETag from a prior read; rejects the change if the resource changed
       --name string       New username
-  -o, --output string     Output format (json) - default is stdout (default "stdout")
+  -o, --output string     Output format: stdout, json, yaml, or table (default "stdout")
       --password string   New password
 ```
 
@@ -1272,7 +1304,8 @@ Usage:
 Flags:
   -h, --help             help for delete-user
       --id string        User ID to delete (required)
-  -o, --output string    Output format (json) - default is stdout (default "stdout")
+      --if-match string  ETag from a prior read; rejects the change if the resource changed
+  -o, --output string    Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 ## Products
@@ -1299,7 +1332,7 @@ Usage:
 Flags:
   -h, --help            help for products
       --limit int       Maximum records to return (must be positive; omitted means unlimited)
-  -o, --output string   Output format (json) - default is stdout (default "stdout")
+  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
 ### `product` — Get Product by ID
@@ -1321,5 +1354,5 @@ Usage:
 Flags:
   -h, --help            help for product
       --id string       Product ID (required)
-  -o, --output string   Output format (json) - default is stdout (default "stdout")
+  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
 ```

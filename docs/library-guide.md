@@ -57,7 +57,7 @@ The client is configured with sensible default timeouts to prevent requests from
 - **Request Timeout**: 30 seconds - Maximum time for the entire request/response cycle
 - **TLS Handshake Timeout**: 5 seconds - Maximum time to establish TLS connection
 - **Dial Timeout**: 10 seconds - Maximum time to establish TCP connection
-- **Max Retries**: 3 - Number of retry attempts for retriable errors (5xx responses on GET/DELETE)
+- **Max Retries**: 3 - Attempts for retriable errors (5xx/429 on GET/DELETE, and connection errors on any method)
 
 These defaults work well for most scenarios. Adjust them if you experience:
 - Frequent timeouts on slow networks (increase timeouts)
@@ -216,12 +216,20 @@ upload, err := client.UploadFile(context.Background(), jobID, filePath, mimeType
 // Upload file content
 upload, err := client.UploadFileContent(context.Background(), jobID, fileName, mimeType, content)
 
-// Get file (download)
+// Get file (download) — buffers the whole file in memory
 data, contentType, err := client.GetFile(context.Background(), fileID)
+
+// Stream a file into an io.Writer without buffering it in memory;
+// returns the content type and byte count
+contentType, size, err := client.GetFileTo(context.Background(), fileID, w)
 
 // Delete file
 err := client.DeleteFile(context.Background(), fileID)
 ```
+
+`UploadFile` and `GetFileTo` stream, so large test-result archives do not have to
+fit in memory. `GetFile` is a convenience wrapper around `GetFileTo` that
+collects the bytes in a buffer; prefer `GetFileTo` for large files.
 
 ### RemoteCI Operations
 
@@ -336,21 +344,22 @@ Without `WithIfMatch`, requests behave as before (last write wins). Every
 
 ## Retry Logic
 
-Implement retries for transient failures:
+The client retries transient failures for you; you do not need to wrap calls in
+your own retry loop. The policy is:
+
+- **Status retries** for `5xx` and `429` on `GET` and `DELETE` (idempotent
+  methods), with exponential backoff and jitter.
+- **Transport retries** for connection errors on every method, including
+  `POST` and `PUT`.
+- Up to `MaxRetries` attempts (default 3, set on the client before making
+  requests).
 
 ```go
-func withRetry(fn func() error, maxRetries int) error {
-    var err error
-    for i := 0; i < maxRetries; i++ {
-        err = fn()
-        if err == nil {
-            return nil
-        }
-        time.Sleep(time.Duration(i+1) * time.Second)
-    }
-    return err
-}
+client.MaxRetries = 5 // try up to 5 times instead of the default 3
 ```
+
+Exhausted retries surface as the usual DCI-formatted error, so existing error
+handling keeps working.
 
 ## Pagination
 
