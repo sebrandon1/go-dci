@@ -58,6 +58,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - name: Download all artifacts
         uses: actions/download-artifact@v8
@@ -68,9 +70,24 @@ jobs:
       - name: Show downloaded files
         run: ls -laR dist | cat
 
+      # Checksums use bare filenames so `sha256sum -c` works in the user's
+      # download directory, where the tarballs sit next to the checksum file.
+      - name: Generate checksums
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum ./*.tar.gz | sed 's|  \./|  |' > "go-dci_${GITHUB_REF_NAME}_checksums.txt"
+          cat "go-dci_${GITHUB_REF_NAME}_checksums.txt"
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: "dist/*.tar.gz"
+
       - name: Attach assets to release
         uses: softprops/action-gh-release@v3
         with:
           files: |
             dist/*.tar.gz
+            dist/*_checksums.txt
 

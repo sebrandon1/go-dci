@@ -14,6 +14,20 @@ curl -sL https://github.com/sebrandon1/go-dci/releases/latest/download/go-dci_$(
 sudo mv go-dci /usr/local/bin/
 ```
 
+### Verify a download
+
+Each release also publishes `go-dci_<tag>_checksums.txt` and a GitHub build
+provenance attestation. Download the tarball and checksum file into the same
+directory, then verify integrity and provenance:
+
+```bash
+sha256sum -c go-dci_<tag>_checksums.txt
+gh attestation verify go-dci_<tag>_linux_amd64.tar.gz --repo sebrandon1/go-dci
+```
+
+`gh` must be installed and authenticated. Verification confirms the tarball was
+built by this repository's release workflow and has not been altered.
+
 ## Container Image
 
 ```bash
