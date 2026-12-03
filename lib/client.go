@@ -53,6 +53,11 @@ var (
 	// maxRecords caps how many records a single paginated query will fetch.
 	// It is a var so tests can lower it; do not export it.
 	maxRecords = 50000
+
+	// UserAgent is sent on every request that does not set its own
+	// User-Agent header. CLI builds set it to "go-dci/<version>" before
+	// creating a client; library consumers may override it the same way.
+	UserAgent = "go-dci"
 )
 
 type Client struct {
@@ -181,6 +186,9 @@ func (c *Client) doRequest(ctx context.Context, method, reqURL string, body []by
 
 	for k, v := range headers {
 		req.Header.Set(k, v)
+	}
+	if req.Header.Get("User-Agent") == "" {
+		req.Header.Set("User-Agent", UserAgent)
 	}
 
 	payloadHash := emptyStringSHA256

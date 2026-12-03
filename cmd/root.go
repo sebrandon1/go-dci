@@ -181,6 +181,7 @@ func init() {
 		if err != nil {
 			return err
 		}
+		lib.UserAgent = "go-dci/" + Version
 		dciClient = lib.NewClient(accessKey, secretKey)
 		dciClient.Verbose = verboseFlag
 		return applyClientTuning(cmd, dciClient)

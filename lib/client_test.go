@@ -2805,6 +2805,41 @@ func TestDeleteComponentSendsIfMatch(t *testing.T) {
 	assert.Equal(t, "etag-comp", gotIfMatch)
 }
 
+func TestUserAgentHeader(t *testing.T) {
+	var gotUserAgent string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotUserAgent = r.Header.Get("User-Agent")
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	client := newTestClient(server.URL)
+
+	get := func(headers map[string]string) {
+		t.Helper()
+		resp, err := client.doRequest(context.Background(), http.MethodGet, server.URL+"/test", nil, headers)
+		assert.NoError(t, err)
+		if err == nil {
+			_ = resp.Body.Close()
+		}
+	}
+
+	// Default value.
+	get(nil)
+	assert.Equal(t, "go-dci", gotUserAgent)
+
+	// Overridden value.
+	old := UserAgent
+	UserAgent = "go-dci/1.2.3"
+	t.Cleanup(func() { UserAgent = old })
+	get(nil)
+	assert.Equal(t, "go-dci/1.2.3", gotUserAgent)
+
+	// A caller-supplied User-Agent wins.
+	get(map[string]string{"User-Agent": "custom-agent"})
+	assert.Equal(t, "custom-agent", gotUserAgent)
+}
+
 func TestRequestHeadersWithoutOptions(t *testing.T) {
 	assert.Empty(t, requestHeaders(nil))
 }

@@ -39,6 +39,17 @@ func main() {
 }
 ```
 
+### User-Agent
+
+Every request carries `User-Agent: go-dci` by default. Embedders can identify
+their application by setting `lib.UserAgent` before the first request (or by
+passing a `User-Agent` header through a request option, which wins):
+
+```go
+lib.UserAgent = "my-service/1.0.0 (go-dci)"
+client := lib.NewClient(accessKey, secretKey)
+```
+
 ### Default Timeouts
 
 The client is configured with sensible default timeouts to prevent requests from hanging indefinitely:
