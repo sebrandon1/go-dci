@@ -395,6 +395,29 @@ func TestRequestTuningFlagsArePersistent(t *testing.T) {
 	}
 }
 
+func TestPersistentPreRunRejectsInvalidOutputFormat(t *testing.T) {
+	outputFormat = "yaml"
+	t.Cleanup(func() { outputFormat = OutputFormatStdout })
+
+	err := rootCmd.PersistentPreRunE(rootCmd, nil)
+	assert.ErrorContains(t, err, `invalid output format "yaml"`)
+	assert.ErrorContains(t, err, "stdout")
+	assert.ErrorContains(t, err, "json")
+}
+
+func TestPersistentPreRunValidatesOutputBeforeConfigCommand(t *testing.T) {
+	outputFormat = "jsn"
+	t.Cleanup(func() { outputFormat = OutputFormatStdout })
+
+	configCmd, _, err := rootCmd.Find([]string{"config"})
+	if err != nil || configCmd == nil || configCmd.Name() != "config" {
+		t.Fatalf("config command not found: %v", err)
+	}
+
+	err = rootCmd.PersistentPreRunE(configCmd, nil)
+	assert.ErrorContains(t, err, `invalid output format "jsn"`)
+}
+
 func TestVerboseFlagConfiguresClient(t *testing.T) {
 	viper.Set("accesskey", "key")
 	viper.Set("secretkey", "secret")

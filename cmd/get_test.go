@@ -13,6 +13,32 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+func TestParseAge(t *testing.T) {
+	tests := []struct {
+		value   string
+		want    int
+		wantErr string
+	}{
+		{value: "7", want: 7},
+		{value: "1", want: 1},
+		{value: "0", wantErr: "--age must be a positive integer"},
+		{value: "-3", wantErr: "--age must be a positive integer"},
+		{value: "abc", wantErr: "invalid age value 'abc'"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.value, func(t *testing.T) {
+			got, err := parseAge(tt.value)
+			if tt.wantErr != "" {
+				assert.ErrorContains(t, err, tt.wantErr)
+				return
+			}
+			assert.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
 func TestFindOcpVersionFromComponents(t *testing.T) {
 	testCases := []struct {
 		testComponents     []lib.Components

@@ -177,13 +177,19 @@ func init() {
 	rootCmd.PersistentFlags().BoolVarP(&quietFlag, "quiet", "q", false, "Suppress non-essential output")
 	rootCmd.PersistentFlags().BoolVarP(&verboseFlag, "verbose", "v", false, "Show verbose output (HTTP requests, timing)")
 	rootCmd.PersistentFlags().BoolVar(&dryRunFlag, "dry-run", false, "Show what would happen without executing")
-	rootCmd.PersistentFlags().StringVarP(&outputFormat, "output", "o", OutputFormatStdout, "Output format (json) - default is stdout")
+	rootCmd.PersistentFlags().StringVarP(&outputFormat, "output", "o", OutputFormatStdout, "Output format: stdout or json (default stdout)")
 	rootCmd.PersistentFlags().Duration("request-timeout", lib.DefaultRequestTimeout, "HTTP request timeout")
 	rootCmd.PersistentFlags().Int("max-retries", lib.DefaultMaxRetries, "Maximum retry attempts for retryable requests")
 
 	rootCmd.PersistentPreRunE = func(cmd *cobra.Command, args []string) error {
 		if _, err := listLimit(cmd); err != nil {
 			return err
+		}
+
+		switch outputFormat {
+		case OutputFormatJSON, OutputFormatStdout:
+		default:
+			return fmt.Errorf("invalid output format %q: must be %q or %q", outputFormat, OutputFormatStdout, OutputFormatJSON)
 		}
 
 		for c := cmd; c != nil; c = c.Parent() {
