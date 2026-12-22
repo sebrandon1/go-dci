@@ -147,6 +147,30 @@ func TestIsUsageError(t *testing.T) {
 	assert.False(t, isUsageError(errors.New("boom")))
 }
 
+func TestExecuteUsesExitCodeFromError(t *testing.T) {
+	oldRoot := rootCmd
+	oldExit := exitFunc
+	t.Cleanup(func() {
+		rootCmd = oldRoot
+		exitFunc = oldExit
+	})
+
+	rootCmd = &cobra.Command{
+		Use: "test",
+		RunE: func(*cobra.Command, []string) error {
+			return &exitError{code: 2, err: errors.New("boom")}
+		},
+	}
+
+	exitCode := -1
+	exitFunc = func(code int) { exitCode = code }
+
+	_, stderr := captureOutput(t, Execute)
+
+	assert.Contains(t, stderr, "boom")
+	assert.Equal(t, 2, exitCode)
+}
+
 // withStdin replaces os.Stdin with a file containing contents for the test.
 func withStdin(t *testing.T, contents string) {
 	t.Helper()

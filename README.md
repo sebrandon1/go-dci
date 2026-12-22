@@ -140,6 +140,9 @@ go-dci create-component --name "My Component" --type ocp --topic-id <topic-id> -
 # Get specific job
 go-dci job --id <job-id>
 
+# Wait for a job to reach a terminal state
+go-dci job --id <job-id> --wait --interval 10s --timeout 45m
+
 # Create a job
 go-dci create-job --topic-id <topic-id> --components <component-id1>,<component-id2>
 

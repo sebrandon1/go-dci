@@ -1,8 +1,11 @@
 package cmd
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/sebrandon1/go-dci/lib"
 	"github.com/spf13/cobra"
@@ -19,23 +22,58 @@ var (
 	jobFilesIDFlag      string
 	jobFilesDownloadDir string
 	jobFilesOverwrite   bool
+	waitFlag            bool
+	waitInterval        time.Duration
+	waitTimeout         time.Duration
 )
 
 var getJobCmd = &cobra.Command{
 	Use:   "job",
-	Short: "Get a specific job by ID",
-	Long:  `Retrieve detailed information about a single DCI job by its UUID.`,
+	Short: "Get a specific job by ID, optionally waiting for completion",
+	Long: `Retrieve detailed information about a single DCI job by its UUID.
+
+Use --wait to poll until the job reaches a terminal state (success, failure,
+killed, or error). The exit code is 0 on success, 2 on a non-success terminal
+state, and 1 on timeout or other errors.`,
 	Example: `  dci job --id <job-uuid>
-  dci job --id <job-uuid> -o json`,
+  dci job --id <job-uuid> -o json
+  dci job --id <job-uuid> --wait --interval 10s --timeout 45m`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if err := validateResourceID(getJobIDFlag, "job"); err != nil {
 			return err
 		}
 
-		printStatus("Getting job with ID: %s\n", getJobIDFlag)
+		var response *lib.JobResponse
+		var err error
+		if waitFlag {
+			if waitInterval <= 0 {
+				return fmt.Errorf("--interval must be greater than 0")
+			}
+			if waitTimeout <= 0 {
+				return fmt.Errorf("--timeout must be greater than 0")
+			}
+			// A non-success terminal state is a normal outcome; avoid Cobra's
+			// usage dump and let Execute map the exit code.
+			rootCmd.SilenceErrors = true
+			rootCmd.SilenceUsage = true
+			response, err = waitForJob(cmd.Context(), getJobIDFlag, waitInterval, waitTimeout)
+		} else {
+			printStatus("Getting job with ID: %s\n", getJobIDFlag)
+			response, err = dciClient.GetJob(cmd.Context(), getJobIDFlag)
+		}
 
-		response, err := dciClient.GetJob(cmd.Context(), getJobIDFlag)
 		if err != nil {
+			var ec exitCoder
+			if errors.As(err, &ec) && ec.ExitCode() == 2 && response != nil {
+				if isMachineReadable() {
+					_ = printJobJSON(response)
+				} else {
+					printJobStdout(response)
+				}
+			}
+			if waitFlag {
+				return err
+			}
 			return fmt.Errorf("failed to get job: %w", err)
 		}
 
@@ -47,6 +85,59 @@ var getJobCmd = &cobra.Command{
 
 		return nil
 	},
+}
+
+func isTerminalJobStatus(status string) bool {
+	switch status {
+	case "success", "failure", "killed", "error":
+		return true
+	default:
+		return false
+	}
+}
+
+func waitForJob(ctx context.Context, jobID string, interval, timeout time.Duration) (*lib.JobResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	var last *lib.JobResponse
+	lastStatus := ""
+	for {
+		response, err := dciClient.GetJob(ctx, jobID)
+		if err != nil {
+			return last, waitContextError(ctx, jobID, timeout, err)
+		}
+		last = response
+
+		status := response.Job.Status
+		if status != lastStatus {
+			printStatus("status: %s\n", status)
+			lastStatus = status
+		}
+
+		if isTerminalJobStatus(status) {
+			if status == "success" {
+				return response, nil
+			}
+			return response, &exitError{
+				code: 2,
+				err:  fmt.Errorf("job %s finished with status %s", jobID, status),
+			}
+		}
+
+		select {
+		case <-ctx.Done():
+			return last, waitContextError(ctx, jobID, timeout, ctx.Err())
+		case <-time.After(interval):
+		}
+	}
+}
+
+func waitContextError(ctx context.Context, jobID string, timeout time.Duration, err error) error {
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return fmt.Errorf("timed out waiting for job %s after %s", jobID, timeout)
+	}
+	return err
 }
 
 var updateJobCmd = &cobra.Command{
@@ -288,6 +379,9 @@ func init() {
 	// get job flags
 	getJobCmd.PersistentFlags().StringVar(&getJobIDFlag, "id", "", "Job ID")
 	_ = getJobCmd.MarkPersistentFlagRequired("id")
+	getJobCmd.PersistentFlags().BoolVar(&waitFlag, "wait", false, "Wait for the job to reach a terminal state")
+	getJobCmd.PersistentFlags().DurationVar(&waitInterval, "interval", 15*time.Second, "Polling interval when --wait is set")
+	getJobCmd.PersistentFlags().DurationVar(&waitTimeout, "timeout", 30*time.Minute, "Maximum wait time when --wait is set")
 
 	// update job flags
 	updateJobCmd.PersistentFlags().StringVar(&updateJobIDFlag, "id", "", "Job ID to update")

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/sebrandon1/go-dci/lib"
 	"github.com/spf13/cobra"
@@ -48,4 +49,9 @@ func resetGlobalFlags() {
 	jobsRemoteciID = ""
 	jobFilesDownloadDir = ""
 	jobFilesOverwrite = false
+	waitFlag = false
+	waitInterval = 15 * time.Second
+	waitTimeout = 30 * time.Minute
+	rootCmd.SilenceErrors = false
+	rootCmd.SilenceUsage = false
 }

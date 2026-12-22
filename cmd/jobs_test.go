@@ -3,9 +3,11 @@ package cmd
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/sebrandon1/go-dci/lib"
 	"github.com/spf13/cobra"
@@ -331,4 +333,139 @@ func TestDeleteJobCmd_InvalidID(t *testing.T) {
 	err := runCommand(deleteJobCmd)
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "invalid job ID format")
+}
+
+func TestIsTerminalJobStatus(t *testing.T) {
+	for _, status := range []string{"success", "failure", "killed", "error"} {
+		assert.True(t, isTerminalJobStatus(status), status)
+	}
+	for _, status := range []string{"new", "pre-run", "running", "post-run", ""} {
+		assert.False(t, isTerminalJobStatus(status), status)
+	}
+}
+
+func TestWaitForJobSuccess(t *testing.T) {
+	calls := 0
+	newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		status := "running"
+		if calls > 1 {
+			status = "success"
+		}
+		_ = json.NewEncoder(w).Encode(lib.JobResponse{Job: lib.Job{ID: "job-1", Status: status}})
+	})
+
+	response, err := waitForJob(context.Background(), "job-1", time.Millisecond, time.Second)
+	assert.NoError(t, err)
+	assert.Equal(t, "success", response.Job.Status)
+	assert.GreaterOrEqual(t, calls, 2)
+}
+
+func TestWaitForJobFailureReturnsExitCode2(t *testing.T) {
+	newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(lib.JobResponse{Job: lib.Job{ID: "job-1", Status: "failure"}})
+	})
+
+	response, err := waitForJob(context.Background(), "job-1", time.Millisecond, time.Second)
+	assert.Error(t, err)
+	assert.NotNil(t, response)
+
+	var ec exitCoder
+	assert.True(t, errors.As(err, &ec))
+	assert.Equal(t, 2, ec.ExitCode())
+	assert.Contains(t, err.Error(), "finished with status failure")
+}
+
+func TestWaitForJobTimeout(t *testing.T) {
+	newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(lib.JobResponse{Job: lib.Job{ID: "job-1", Status: "running"}})
+	})
+
+	start := time.Now()
+	_, err := waitForJob(context.Background(), "job-1", time.Millisecond, 20*time.Millisecond)
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "timed out waiting for job")
+	assert.Less(t, time.Since(start), 5*time.Second)
+}
+
+func TestGetJobCmdWaitSuccess(t *testing.T) {
+	newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(lib.JobResponse{Job: lib.Job{ID: "job-1", Status: "success"}})
+	})
+
+	getJobIDFlag = "550e8400-e29b-41d4-a716-446655440000"
+	waitFlag = true
+	waitInterval = time.Millisecond
+	waitTimeout = time.Second
+	outputFormat = OutputFormatStdout
+	t.Cleanup(func() { getJobIDFlag = "" })
+
+	stdout, _ := captureOutput(t, func() {
+		assert.NoError(t, runCommand(getJobCmd))
+	})
+	assert.Contains(t, stdout, "job-1")
+}
+
+func TestGetJobCmdWaitFailurePrintsJobAndReturnsExitCode2(t *testing.T) {
+	newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(lib.JobResponse{Job: lib.Job{ID: "job-1", Status: "failure"}})
+	})
+
+	getJobIDFlag = "550e8400-e29b-41d4-a716-446655440000"
+	waitFlag = true
+	waitInterval = time.Millisecond
+	waitTimeout = time.Second
+	outputFormat = OutputFormatStdout
+	t.Cleanup(func() { getJobIDFlag = "" })
+
+	stdout, _ := captureOutput(t, func() {
+		err := runCommand(getJobCmd)
+		assert.Error(t, err)
+		var ec exitCoder
+		assert.True(t, errors.As(err, &ec))
+		assert.Equal(t, 2, ec.ExitCode())
+	})
+	assert.Contains(t, stdout, "job-1")
+}
+
+func TestGetJobCmdWaitInvalidTimeout(t *testing.T) {
+	getJobIDFlag = "550e8400-e29b-41d4-a716-446655440000"
+	waitFlag = true
+	waitInterval = time.Second
+	waitTimeout = 0
+	t.Cleanup(func() { getJobIDFlag = "" })
+
+	err := runCommand(getJobCmd)
+	assert.ErrorContains(t, err, "--timeout must be greater than 0")
+}
+
+func TestWaitForJobServerError(t *testing.T) {
+	newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	})
+
+	_, err := waitForJob(context.Background(), "job-1", time.Millisecond, time.Second)
+	assert.Error(t, err)
+}
+
+func TestWaitForJobCanceledContext(t *testing.T) {
+	newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(lib.JobResponse{Job: lib.Job{ID: "job-1", Status: "running"}})
+	})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	_, err := waitForJob(ctx, "job-1", time.Millisecond, time.Second)
+	assert.Error(t, err)
+}
+
+func TestGetJobCmdWaitInvalidInterval(t *testing.T) {
+	getJobIDFlag = "550e8400-e29b-41d4-a716-446655440000"
+	waitFlag = true
+	waitInterval = 0
+	t.Cleanup(func() { getJobIDFlag = "" })
+
+	err := runCommand(getJobCmd)
+	assert.ErrorContains(t, err, "--interval must be greater than 0")
 }
