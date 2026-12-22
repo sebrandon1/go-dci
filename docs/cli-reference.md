@@ -832,6 +832,12 @@ go-dci job-files --id <job-id>
 
 # Output as JSON
 go-dci job-files --id <job-id> --output json
+
+# Download all artifacts into a directory
+go-dci job-files --id <job-id> --download-dir ./artifacts
+
+# Preview downloads without writing files
+go-dci job-files --id <job-id> --download-dir ./artifacts --dry-run
 ```
 
 ```
@@ -839,9 +845,11 @@ Usage:
   dci job-files [flags]
 
 Flags:
-  -h, --help            help for job-files
-      --id string       Job ID
-  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
+      --download-dir string   Download all files to this directory
+  -h, --help                  help for job-files
+      --id string             Job ID
+  -o, --output string         Output format: stdout, json, yaml, or table (default "stdout")
+      --overwrite             Overwrite existing files when using --download-dir
 ```
 
 ## Job States

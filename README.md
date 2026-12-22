@@ -154,6 +154,9 @@ go-dci upload-file --job-id <job-id> --file results.xml --mime application/xml
 # List files for a job
 go-dci job-files --id <job-id>
 
+# Download all artifacts for a job
+go-dci job-files --id <job-id> --download-dir ./artifacts
+
 # Download a specific file
 go-dci file --id <file-id> --output-path downloaded-file.xml
 

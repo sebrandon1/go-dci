@@ -10,13 +10,15 @@ import (
 
 // Variables for job command flags
 var (
-	getJobIDFlag       string
-	updateJobIDFlag    string
-	updateJobComment   string
-	updateJobTags      string
-	deleteJobIDFlag    string
-	scheduleJobTopicID string
-	jobFilesIDFlag     string
+	getJobIDFlag        string
+	updateJobIDFlag     string
+	updateJobComment    string
+	updateJobTags       string
+	deleteJobIDFlag     string
+	scheduleJobTopicID  string
+	jobFilesIDFlag      string
+	jobFilesDownloadDir string
+	jobFilesOverwrite   bool
 )
 
 var getJobCmd = &cobra.Command{
@@ -180,12 +182,25 @@ explicitly.`,
 var getJobFilesCmd = &cobra.Command{
 	Use:   "job-files",
 	Short: "Get all files for a specific job",
-	Long:  `List all files (e.g., test results, logs) attached to a DCI job by its UUID.`,
+	Long: `List all files (e.g., test results, logs) attached to a DCI job by its UUID.
+
+Use --download-dir to fetch every file into a local directory. File names are
+sanitized to stay inside that directory, and existing files are skipped unless
+--overwrite is set.`,
 	Example: `  dci job-files --id <job-uuid>
-  dci job-files --id <job-uuid> -o json | jq '.files[].name'`,
+  dci job-files --id <job-uuid> -o json | jq '.files[].name'
+
+  # Download all artifacts for a job
+  dci job-files --id <job-uuid> --download-dir ./artifacts
+
+  # Preview downloads without writing files
+  dci job-files --id <job-uuid> --download-dir ./artifacts --dry-run`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if err := validateResourceID(jobFilesIDFlag, "job"); err != nil {
 			return err
+		}
+		if jobFilesOverwrite && jobFilesDownloadDir == "" {
+			return fmt.Errorf("--overwrite requires --download-dir")
 		}
 
 		printStatus("Getting files for job ID: %s\n", jobFilesIDFlag)
@@ -193,6 +208,22 @@ var getJobFilesCmd = &cobra.Command{
 		response, err := dciClient.GetJobFiles(cmd.Context(), jobFilesIDFlag)
 		if err != nil {
 			return fmt.Errorf("failed to get job files: %w", err)
+		}
+
+		if jobFilesDownloadDir != "" {
+			summary, downloadErr := downloadJobFiles(cmd.Context(), response, jobFilesDownloadDir, jobFilesOverwrite, dryRunFlag)
+			if isMachineReadable() {
+				if err := printStructured(summary); err != nil {
+					return err
+				}
+			} else if dryRunFlag {
+				printStatus("[DRY RUN] Would download %d of %d files to %s (%d already exist)\n",
+					summary.Downloaded, summary.Total, summary.Directory, summary.Skipped)
+			} else {
+				printStatus("Downloaded %d/%d files to %s (%d skipped, %d failed)\n",
+					summary.Downloaded, summary.Total, summary.Directory, summary.Skipped, summary.Failed)
+			}
+			return downloadErr
 		}
 
 		if isMachineReadable() {
@@ -277,4 +308,6 @@ func init() {
 	// get job files flags
 	getJobFilesCmd.PersistentFlags().StringVar(&jobFilesIDFlag, "id", "", "Job ID")
 	_ = getJobFilesCmd.MarkPersistentFlagRequired("id")
+	getJobFilesCmd.PersistentFlags().StringVar(&jobFilesDownloadDir, "download-dir", "", "Download all files to this directory")
+	getJobFilesCmd.PersistentFlags().BoolVar(&jobFilesOverwrite, "overwrite", false, "Overwrite existing files when using --download-dir")
 }
