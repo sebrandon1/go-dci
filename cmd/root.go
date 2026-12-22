@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -165,11 +166,44 @@ Get credentials from: https://www.distributed-ci.io/`)
 // exitFunc is os.Exit by default; tests replace it so Execute can be observed without exiting.
 var exitFunc = os.Exit
 
-func Execute() {
-	if err := rootCmd.Execute(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		exitFunc(1)
+// usageError marks command-line misuse (bad flags, unknown commands) so
+// Execute can show usage for those without dumping it for runtime failures.
+type usageError struct{ err error }
+
+func (e *usageError) Error() string { return e.err.Error() }
+func (e *usageError) Unwrap() error { return e.err }
+
+func isUsageError(err error) bool {
+	var ue *usageError
+	if errors.As(err, &ue) {
+		return true
 	}
+	// Cobra builds these errors itself, so they cannot be wrapped.
+	msg := err.Error()
+	return strings.HasPrefix(msg, "unknown command ") ||
+		strings.HasPrefix(msg, "required flag(s) ")
+}
+
+func Execute() {
+	// Cobra's default prints the error and the full usage for every failure,
+	// then returns the error, which this function would print again. Silence
+	// both and emit a single error, adding usage only for CLI misuse.
+	rootCmd.SilenceErrors = true
+	rootCmd.SilenceUsage = true
+	rootCmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
+		return &usageError{err: err}
+	})
+
+	cmd, err := rootCmd.ExecuteC()
+	if err == nil {
+		return
+	}
+
+	fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+	if isUsageError(err) && cmd != nil {
+		fmt.Fprint(os.Stderr, cmd.UsageString())
+	}
+	exitFunc(1)
 }
 
 func init() {
