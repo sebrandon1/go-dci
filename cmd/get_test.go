@@ -1002,3 +1002,21 @@ func TestPrintOcpVersionCountJSON(t *testing.T) {
 	assert.Equal(t, 3, got.OcpVersions[0].RunCount)
 	assert.Equal(t, 0, got.OcpVersions[1].RunCount)
 }
+
+func TestGetJobsCmdInvalidAgePrintsNoStatus(t *testing.T) {
+	ageInDays, startDate, endDate = "abc", "", ""
+	t.Cleanup(func() { ageInDays, startDate, endDate = "", "", "" })
+
+	stdout, _ := captureOutput(t, func() { _ = runCommand(getJobsCmd) })
+
+	assert.NotContains(t, stdout, "Getting all jobs")
+}
+
+func TestGetOcpCountCmdInvalidAgePrintsNoStatus(t *testing.T) {
+	ageInDays = "abc"
+	t.Cleanup(func() { ageInDays = "" })
+
+	stdout, _ := captureOutput(t, func() { _ = runCommand(getOcpCountCmd) })
+
+	assert.NotContains(t, stdout, "Getting all jobs")
+}

@@ -167,12 +167,12 @@ environment variable (comma-separated, e.g. "4.16,4.17,4.18").`,
   # Output as JSON for scripting
   dci ocpcount --age 7 -o json`,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		printStatus("Getting all jobs from DCI that are %s days old\n", ageInDays)
-
 		daysBackLimit, err := parseAge(ageInDays)
 		if err != nil {
 			return err
 		}
+
+		printStatus("Getting all jobs from DCI that are %s days old\n", ageInDays)
 
 		jobsResponses, err := dciClient.GetJobs(cmd.Context(), daysBackLimit)
 		if err != nil {
@@ -311,12 +311,12 @@ specific range. The two approaches are mutually exclusive.`,
 		} else if startDate != "" || endDate != "" {
 			return fmt.Errorf("both --start-date and --end-date must be provided together")
 		} else {
-			printStatus("Getting all jobs from DCI that are %s days old\n", ageInDays)
-
 			daysBackLimit, err := parseAge(ageInDays)
 			if err != nil {
 				return err
 			}
+
+			printStatus("Getting all jobs from DCI that are %s days old\n", ageInDays)
 
 			jobsResponses, err = dciClient.GetJobs(cmd.Context(), daysBackLimit, limits...)
 			if err != nil {

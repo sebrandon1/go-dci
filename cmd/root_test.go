@@ -109,8 +109,42 @@ func TestExecuteWritesErrorToStderr(t *testing.T) {
 	stdout, stderr := captureOutput(t, Execute)
 
 	assert.NotContains(t, stdout, "boom", "errors must not go to stdout")
-	assert.Contains(t, stderr, "boom")
+	assert.Contains(t, stderr, "Error: boom")
+	assert.Equal(t, 1, strings.Count(stderr, "boom"), "error must be printed exactly once")
+	assert.NotContains(t, stderr, "Usage:", "runtime errors must not dump usage")
 	assert.Equal(t, 1, exitCode)
+}
+
+func TestExecuteUsageErrorShowsUsage(t *testing.T) {
+	oldRoot := rootCmd
+	oldExit := exitFunc
+	t.Cleanup(func() {
+		rootCmd = oldRoot
+		exitFunc = oldExit
+	})
+
+	rootCmd = &cobra.Command{Use: "test"}
+	rootCmd.AddCommand(&cobra.Command{
+		Use:  "sub",
+		RunE: func(*cobra.Command, []string) error { return nil },
+	})
+	rootCmd.SetArgs([]string{"sub", "--bogus"})
+
+	exitCode := -1
+	exitFunc = func(code int) { exitCode = code }
+
+	_, stderr := captureOutput(t, Execute)
+
+	assert.Contains(t, stderr, "Error:")
+	assert.Contains(t, stderr, "Usage:")
+	assert.Equal(t, 1, exitCode)
+}
+
+func TestIsUsageError(t *testing.T) {
+	assert.True(t, isUsageError(&usageError{err: errors.New("bad flag")}))
+	assert.True(t, isUsageError(errors.New(`required flag(s) "id" not set`)))
+	assert.True(t, isUsageError(errors.New(`unknown command "foo" for "dci"`)))
+	assert.False(t, isUsageError(errors.New("boom")))
 }
 
 // withStdin replaces os.Stdin with a file containing contents for the test.
