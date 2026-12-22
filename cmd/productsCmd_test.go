@@ -159,9 +159,9 @@ func TestGetProductCmd_ServerError(t *testing.T) {
 }
 
 func TestGetProductsCmd_NameFilter(t *testing.T) {
-	var where string
+	var query string
 	newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		where = r.URL.Query().Get("where")
+		query = r.URL.Query().Get("query")
 		_ = json.NewEncoder(w).Encode(lib.ProductsResponse{Products: []lib.Product{{ID: "p-1", Name: "OpenShift"}}})
 	})
 
@@ -169,5 +169,5 @@ func TestGetProductsCmd_NameFilter(t *testing.T) {
 	t.Cleanup(func() { productsNameFilter = "" })
 
 	assert.NoError(t, runCommand(getProductsCmd))
-	assert.Equal(t, "name:OpenShift", where)
+	assert.Equal(t, "ilike(name,%OpenShift%)", query)
 }
