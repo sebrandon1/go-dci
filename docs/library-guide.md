@@ -111,6 +111,10 @@ components, err := client.GetTopicComponents(context.Background(), topicID)
 
 ### Component Type Operations
 
+> **Note:** The `/api/v1/componenttypes` endpoint is not available in current
+> DCI control-server releases. These library methods are retained for older
+> deployments; use each component's `Type` field instead.
+
 ```go
 // List all component types
 types, err := client.GetComponentTypes(context.Background())

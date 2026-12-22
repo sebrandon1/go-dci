@@ -14,14 +14,10 @@ var (
 
 var getJobStatesCmd = &cobra.Command{
 	Use:   "jobstates",
-	Short: "Get job states, optionally filtered by job ID",
+	Short: "Get state transitions for a job",
 	Long: `Retrieve job state transitions from DCI. Job states track the lifecycle of a job
-(e.g., new → pre-run → running → success/failure). Filter by --job-id to see
-only the states for a specific job.`,
-	Example: `  # List all job states
-  dci jobstates
-
-  # Filter by job
+(e.g., new → pre-run → running → success/failure). A job ID is required.`,
+	Example: `  # List state transitions for a job
   dci jobstates --job-id <job-uuid>
 
   # Output as JSON
@@ -31,17 +27,11 @@ only the states for a specific job.`,
 		if err != nil {
 			return err
 		}
-		if getJobStatesJobIDFlag != "" {
-			if err := validateResourceID(getJobStatesJobIDFlag, "job"); err != nil {
-				return err
-			}
+		if err := validateResourceID(getJobStatesJobIDFlag, "job"); err != nil {
+			return err
 		}
 
-		if getJobStatesJobIDFlag != "" {
-			printStatus("Getting job states for job ID: %s", getJobStatesJobIDFlag)
-		} else {
-			printStatus("Getting all job states...")
-		}
+		printStatus("Getting job states for job ID: %s\n", getJobStatesJobIDFlag)
 
 		responses, err := dciClient.GetJobStates(cmd.Context(), getJobStatesJobIDFlag, limits...)
 		if err != nil {
@@ -93,6 +83,7 @@ func init() {
 	rootCmd.AddCommand(getJobStatesCmd)
 
 	// get job states flags
-	getJobStatesCmd.PersistentFlags().StringVar(&getJobStatesJobIDFlag, "job-id", "", "Filter by Job ID (optional)")
+	getJobStatesCmd.PersistentFlags().StringVar(&getJobStatesJobIDFlag, "job-id", "", "Job ID (required)")
+	_ = getJobStatesCmd.MarkPersistentFlagRequired("job-id")
 	addListLimitFlag(getJobStatesCmd)
 }

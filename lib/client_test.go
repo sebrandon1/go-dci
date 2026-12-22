@@ -1412,8 +1412,8 @@ func TestGetJobFiles_Error(t *testing.T) {
 
 func TestGetJobStates_WithJobID_Success(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Contains(t, r.URL.Path, "/jobstates")
-		assert.Contains(t, r.URL.RawQuery, "where=job_id%3Ajob-123")
+		assert.Equal(t, "/jobs/job-123/jobstates", r.URL.Path)
+		assert.NotContains(t, r.URL.RawQuery, "where=")
 
 		response := JobStatesResponse{
 			Meta: Meta{Count: 1},
@@ -1436,30 +1436,11 @@ func TestGetJobStates_WithJobID_Success(t *testing.T) {
 	assert.Equal(t, "js-1", result[0].JobStates[0].ID)
 }
 
-func TestGetJobStates_EmptyJobID_Success(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Contains(t, r.URL.Path, "/jobstates")
-		assert.NotContains(t, r.URL.RawQuery, "where=")
-
-		response := JobStatesResponse{
-			Meta: Meta{Count: 2},
-			JobStates: []JobStateEntry{
-				{ID: "js-1", JobID: "job-1", Status: "running"},
-				{ID: "js-2", JobID: "job-2", Status: "success"},
-			},
-		}
-		w.Header().Set("Content-Type", "application/json")
-		err := json.NewEncoder(w).Encode(response)
-		assert.NoError(t, err)
-	}))
-	defer server.Close()
-
-	client := newTestClient(server.URL)
+func TestGetJobStates_EmptyJobID_Error(t *testing.T) {
+	client := newTestClient("http://example.invalid")
 	result, err := client.GetJobStates(context.Background(), "")
-	assert.NoError(t, err)
-	assert.NotNil(t, result)
-	assert.Len(t, result, 1)
-	assert.Len(t, result[0].JobStates, 2)
+	assert.ErrorContains(t, err, "job ID is required")
+	assert.Nil(t, result)
 }
 
 func TestGetJobStates_Error(t *testing.T) {

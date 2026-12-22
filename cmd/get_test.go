@@ -445,82 +445,6 @@ func TestPrintIdentityJSON(t *testing.T) {
 	}
 }
 
-func TestPrintComponentTypesStdout(t *testing.T) {
-	componentTypesResponses := []lib.ComponentTypesResponse{
-		{
-			Meta: lib.Meta{Count: 2},
-			ComponentTypes: []lib.ComponentType{
-				{
-					ID:    "ct-1",
-					Name:  "ocp",
-					State: "active",
-				},
-				{
-					ID:    "ct-2",
-					Name:  "certsuite",
-					State: "active",
-				},
-			},
-		},
-	}
-
-	assert.NotPanics(t, func() {
-		printComponentTypesStdout(componentTypesResponses)
-	})
-}
-
-func TestPrintComponentTypesStdout_EmptyResponse(t *testing.T) {
-	componentTypesResponses := []lib.ComponentTypesResponse{}
-
-	assert.NotPanics(t, func() {
-		printComponentTypesStdout(componentTypesResponses)
-	})
-}
-
-func TestPrintComponentTypesJSON(t *testing.T) {
-	componentTypesResponses := []lib.ComponentTypesResponse{
-		{
-			Meta: lib.Meta{Count: 2},
-			ComponentTypes: []lib.ComponentType{
-				{
-					ID:    "ct-1",
-					Name:  "ocp",
-					State: "active",
-				},
-				{
-					ID:    "ct-2",
-					Name:  "certsuite",
-					State: "active",
-				},
-			},
-		},
-	}
-
-	if err := printComponentTypesJSON(componentTypesResponses); err != nil {
-		t.Fatalf("printComponentTypesJSON returned an error: %v", err)
-	}
-}
-
-func TestPrintComponentTypesJSON_MultipleResponses(t *testing.T) {
-	componentTypesResponses := []lib.ComponentTypesResponse{
-		{
-			ComponentTypes: []lib.ComponentType{
-				{ID: "ct-1", Name: "ocp"},
-			},
-		},
-		{
-			ComponentTypes: []lib.ComponentType{
-				{ID: "ct-2", Name: "certsuite"},
-				{ID: "ct-3", Name: "rhel"},
-			},
-		},
-	}
-
-	if err := printComponentTypesJSON(componentTypesResponses); err != nil {
-		t.Fatalf("printComponentTypesJSON returned an error: %v", err)
-	}
-}
-
 func TestPrintTopicsStdout(t *testing.T) {
 	topicsResponses := []lib.TopicsResponse{
 		{
@@ -817,27 +741,6 @@ func TestGetTopicsCmd_ServerError(t *testing.T) {
 	})
 
 	assert.Error(t, runCommand(getTopicsCmd))
-}
-
-func TestGetComponentTypesCmd_Success(t *testing.T) {
-	newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(lib.ComponentTypesResponse{ComponentTypes: []lib.ComponentType{{ID: "ct-1", Name: "ocp"}}})
-	})
-
-	nameFilter = "ocp"
-	t.Cleanup(func() { nameFilter = "" })
-
-	assert.NoError(t, runCommand(getComponentTypesCmd))
-}
-
-func TestGetComponentTypesCmd_JSONOutput(t *testing.T) {
-	newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(lib.ComponentTypesResponse{ComponentTypes: []lib.ComponentType{{ID: "ct-1"}}})
-	})
-
-	nameFilter = ""
-	outputFormat = OutputFormatJSON
-	assert.NoError(t, runCommand(getComponentTypesCmd))
 }
 
 func TestGetComponentsCmd_Filters(t *testing.T) {

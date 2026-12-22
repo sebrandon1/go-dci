@@ -68,9 +68,9 @@ func TestPrintJobStatesJSON(t *testing.T) {
 }
 
 func TestGetJobStatesCmd_FilteredByJob(t *testing.T) {
-	var gotQuery string
+	var gotPath string
 	newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		gotQuery = r.URL.RawQuery
+		gotPath = r.URL.Path
 		_ = json.NewEncoder(w).Encode(lib.JobStatesResponse{JobStates: []lib.JobStateEntry{{ID: "js-1", JobID: "job-1", Status: "running"}}})
 	})
 
@@ -78,15 +78,15 @@ func TestGetJobStatesCmd_FilteredByJob(t *testing.T) {
 	t.Cleanup(func() { getJobStatesJobIDFlag = "" })
 
 	assert.NoError(t, runCommand(getJobStatesCmd))
-	assert.Contains(t, gotQuery, "job_id")
+	assert.Equal(t, "/api/v1/jobs/550e8400-e29b-41d4-a716-446655440000/jobstates", gotPath)
 }
 
-func TestGetJobStatesCmd_AllJobStates(t *testing.T) {
-	newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(lib.JobStatesResponse{JobStates: []lib.JobStateEntry{{ID: "js-1"}}})
-	})
+func TestGetJobStatesCmd_RequiresJobID(t *testing.T) {
+	getJobStatesJobIDFlag = ""
+	t.Cleanup(func() { getJobStatesJobIDFlag = "" })
 
-	assert.NoError(t, runCommand(getJobStatesCmd))
+	err := runCommand(getJobStatesCmd)
+	assert.ErrorContains(t, err, "job ID is required")
 }
 
 func TestGetJobStatesCmd_JSONOutput(t *testing.T) {
@@ -94,7 +94,11 @@ func TestGetJobStatesCmd_JSONOutput(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(lib.JobStatesResponse{JobStates: []lib.JobStateEntry{{ID: "js-1"}}})
 	})
 
+	getJobStatesJobIDFlag = "550e8400-e29b-41d4-a716-446655440000"
+	t.Cleanup(func() { getJobStatesJobIDFlag = "" })
 	outputFormat = OutputFormatJSON
+	t.Cleanup(func() { outputFormat = OutputFormatStdout })
+
 	assert.NoError(t, runCommand(getJobStatesCmd))
 }
 
@@ -111,6 +115,9 @@ func TestGetJobStatesCmd_ServerError(t *testing.T) {
 	newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 	})
+
+	getJobStatesJobIDFlag = "550e8400-e29b-41d4-a716-446655440000"
+	t.Cleanup(func() { getJobStatesJobIDFlag = "" })
 
 	assert.Error(t, runCommand(getJobStatesCmd))
 }

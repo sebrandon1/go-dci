@@ -206,41 +206,6 @@ Flags:
   -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
 ```
 
-## `componenttypes` — List Component Types
-
-Get all available component types from DCI.
-
-```bash
-# Get all component types
-go-dci componenttypes
-
-# Output as JSON
-go-dci componenttypes --output json
-
-# List at most 10 component types
-go-dci componenttypes --limit 10
-```
-
-```
-Usage:
-  dci componenttypes [flags]
-
-Flags:
-  -h, --help            help for componenttypes
-      --limit int       Maximum records to return (must be positive; omitted means unlimited)
-  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
-```
-
-Example output:
-
-```
-Getting all component types from DCI
-ID: ct-123 | Name: ocp | State: active
-ID: ct-456 | Name: certsuite | State: active
-ID: ct-789 | Name: rhel | State: active
-Total Component Types: 3
-```
-
 ## `components` — Query Components
 
 Get all components, optionally filtered by topic ID.

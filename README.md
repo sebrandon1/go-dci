@@ -160,7 +160,6 @@ go-dci delete-file --id <file-id>
 | `/api/v1/topics` | `topics`, `topic`, `create-topic`, `update-topic`, `delete-topic`, `topic-components` |
 | `/api/v1/jobs` | `jobs`, `job`, `ocpcount`, `create-job`, `update-job`, `delete-job`, `schedule-job`, `job-files` |
 | `/api/v1/components` | `components`, `component`, `create-component`, `update-component`, `delete-component` |
-| `/api/v1/componenttypes` | `componenttypes`, `componenttype`, `create-componenttype`, `update-componenttype`, `delete-componenttype` |
 | `/api/v1/jobstates` | `jobstates`, `update-job-state` |
 | `/api/v1/files` | `file`, `delete-file`, `upload-file`, `job-files` |
 | `/api/v1/remotecis` | `remotecis`, `remoteci`, `create-remoteci`, `update-remoteci`, `delete-remoteci` |

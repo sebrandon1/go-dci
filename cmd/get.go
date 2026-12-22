@@ -82,52 +82,6 @@ release or product version (e.g., OCP-4.17). Use --name to filter by substring m
 	},
 }
 
-var getComponentTypesCmd = &cobra.Command{
-	Use:   "componenttypes",
-	Short: "Get all component types from DCI, optionally filtered by name",
-	Long: `Retrieve all component types from DCI. Component types classify components
-within a topic (e.g., "ocp", "rhcos"). Use --name to filter by substring match.`,
-	Example: `  # List all component types
-  dci componenttypes
-
-  # Filter by name
-  dci componenttypes --name ocp
-
-  # Output as JSON
-  dci componenttypes -o json`,
-	RunE: func(cmd *cobra.Command, args []string) error {
-		limits, err := listLimit(cmd)
-		if err != nil {
-			return err
-		}
-
-		if nameFilter != "" {
-			printStatus("Getting component types matching name: %s\n", nameFilter)
-		} else {
-			printStatus("Getting all component types from DCI")
-		}
-
-		componentTypesResponses, err := dciClient.GetComponentTypesByName(cmd.Context(), nameFilter, limits...)
-		if err != nil {
-			return fmt.Errorf("failed to get component types: %w", err)
-		}
-
-		totalComponentTypes := 0
-		for _, ctr := range componentTypesResponses {
-			totalComponentTypes += len(ctr.ComponentTypes)
-		}
-
-		if isMachineReadable() {
-			return printComponentTypesJSON(componentTypesResponses)
-		}
-
-		printComponentTypesStdout(componentTypesResponses)
-		printStatus("Total Component Types: %d", totalComponentTypes)
-
-		return nil
-	},
-}
-
 var getIdentityCmd = &cobra.Command{
 	Use:   "identity",
 	Short: "Verify authentication and display current identity information",
@@ -624,27 +578,6 @@ func printIdentityJSON(identity *lib.IdentityResponse) error {
 	return printStructured(identity)
 }
 
-func printComponentTypesStdout(componentTypesResponses []lib.ComponentTypesResponse) {
-	for _, ctr := range componentTypesResponses {
-		for _, ct := range ctr.ComponentTypes {
-			fmt.Printf("ID: %s | Name: %s | State: %s\n", ct.ID, ct.Name, ct.State)
-		}
-	}
-}
-
-func printComponentTypesJSON(componentTypesResponses []lib.ComponentTypesResponse) error {
-	// Flatten all component types into a single slice
-	var allComponentTypes []lib.ComponentType
-	for _, ctr := range componentTypesResponses {
-		allComponentTypes = append(allComponentTypes, ctr.ComponentTypes...)
-	}
-
-	return printStructured(map[string]any{
-		"componenttypes": allComponentTypes,
-		"total":          len(allComponentTypes),
-	})
-}
-
 func printTopicsStdout(topicsResponses []lib.TopicsResponse) {
 	for _, tr := range topicsResponses {
 		for _, t := range tr.Topics {
@@ -706,7 +639,6 @@ func init() {
 	rootCmd.AddCommand(getOcpCountCmd)
 	rootCmd.AddCommand(getComponentsCmd)
 	rootCmd.AddCommand(getIdentityCmd)
-	rootCmd.AddCommand(getComponentTypesCmd)
 	rootCmd.AddCommand(getTopicsCmd)
 
 	getJobsCmd.PersistentFlags().StringVarP(&ageInDays, "age", "d", "", "Age in days")
@@ -721,9 +653,6 @@ func init() {
 	getComponentsCmd.PersistentFlags().StringVar(&typeFilter, "type", "", "Filter components by type")
 	getComponentsCmd.PersistentFlags().StringVarP(&nameFilter, "name", "n", "", "Filter components by name")
 	addListLimitFlag(getComponentsCmd)
-
-	getComponentTypesCmd.PersistentFlags().StringVarP(&nameFilter, "name", "n", "", "Filter component types by name")
-	addListLimitFlag(getComponentTypesCmd)
 
 	getTopicsCmd.PersistentFlags().StringVarP(&nameFilter, "name", "n", "", "Filter topics by name")
 	addListLimitFlag(getTopicsCmd)

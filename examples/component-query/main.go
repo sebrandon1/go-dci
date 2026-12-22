@@ -52,30 +52,8 @@ func main() {
 	}
 	fmt.Printf("Authenticated as: %s\n\n", identity.Identity.Name)
 
-	// Get component types
-	fmt.Println("1. Available Component Types")
-	fmt.Println("   " + strings.Repeat("-", 40))
-
-	componentTypesResp, err := client.GetComponentTypes(context.Background())
-	if err != nil {
-		log.Fatalf("Failed to get component types: %v", err)
-	}
-
-	typeMap := make(map[string]string) // name -> ID
-	for _, resp := range componentTypesResp {
-		for _, ct := range resp.ComponentTypes {
-			typeMap[ct.Name] = ct.ID
-			marker := " "
-			if *componentType != "" && ct.Name == *componentType {
-				marker = "*"
-			}
-			fmt.Printf("   %s %s (ID: %s)\n", marker, ct.Name, ct.ID[:8]+"...")
-		}
-	}
-	fmt.Println()
-
 	// Get topics
-	fmt.Println("2. Available Topics")
+	fmt.Println("1. Available Topics")
 	fmt.Println("   " + strings.Repeat("-", 40))
 
 	topicsResp, err := client.GetTopics(context.Background())
@@ -103,7 +81,7 @@ func main() {
 	fmt.Println()
 
 	// Query components
-	fmt.Println("3. Components Analysis")
+	fmt.Println("2. Components Analysis")
 	fmt.Println("   " + strings.Repeat("-", 40))
 
 	var allComponents []struct {
@@ -205,7 +183,7 @@ func main() {
 
 	// Show version analysis if requested
 	if *showVersions {
-		fmt.Println("4. Version Analysis")
+		fmt.Println("3. Version Analysis")
 		fmt.Println("   " + strings.Repeat("-", 40))
 
 		versionCount := make(map[string]map[string]int)
@@ -241,7 +219,7 @@ func main() {
 	}
 
 	// Show sample components
-	fmt.Println("5. Sample Components")
+	fmt.Println("4. Sample Components")
 	fmt.Println("   " + strings.Repeat("-", 40))
 
 	shown := 0
