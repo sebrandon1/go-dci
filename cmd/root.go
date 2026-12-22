@@ -53,11 +53,12 @@ var (
 // Accepts format string and args like fmt.Printf to avoid eager string formatting.
 func printStatus(format string, args ...any) {
 	if !quietFlag && !isMachineReadable() {
-		if len(args) > 0 {
-			fmt.Printf(format, args...)
-		} else {
-			fmt.Println(format)
+		// Callers are inconsistent about trailing newlines; guarantee exactly
+		// one so totals never glue themselves to the next line or the prompt.
+		if !strings.HasSuffix(format, "\n") {
+			format += "\n"
 		}
+		fmt.Printf(format, args...)
 	}
 }
 

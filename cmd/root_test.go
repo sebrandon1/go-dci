@@ -434,3 +434,39 @@ func TestVerboseFlagConfiguresClient(t *testing.T) {
 	}
 	assert.True(t, dciClient.Verbose)
 }
+
+func TestPrintStatusAddsTrailingNewline(t *testing.T) {
+	oldQuiet, oldFormat := quietFlag, outputFormat
+	quietFlag, outputFormat = false, OutputFormatStdout
+	t.Cleanup(func() { quietFlag, outputFormat = oldQuiet, oldFormat })
+
+	tests := []struct {
+		name   string
+		format string
+		args   []any
+		want   string
+	}{
+		{name: "no args", format: "Getting topics", want: "Getting topics\n"},
+		{name: "args without newline", format: "Total Topics: %d", args: []any{3}, want: "Total Topics: 3\n"},
+		{name: "args with newline", format: "Getting topic %s\n", args: []any{"x"}, want: "Getting topic x\n"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			out := captureStdout(t, func() { printStatus(tt.format, tt.args...) })
+			assert.Equal(t, tt.want, out)
+		})
+	}
+}
+
+func TestPrintStatusSuppressed(t *testing.T) {
+	oldQuiet, oldFormat := quietFlag, outputFormat
+	t.Cleanup(func() { quietFlag, outputFormat = oldQuiet, oldFormat })
+
+	quietFlag = true
+	assert.Empty(t, captureStdout(t, func() { printStatus("Total Topics: %d", 3) }))
+
+	quietFlag = false
+	outputFormat = OutputFormatJSON
+	assert.Empty(t, captureStdout(t, func() { printStatus("Total Topics: %d", 3) }))
+}
