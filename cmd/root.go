@@ -230,11 +230,24 @@ func init() {
 				outputFormat, OutputFormatStdout, OutputFormatJSON, OutputFormatYAML, OutputFormatTable)
 		}
 
+		isConfig, isDoctor := false, false
 		for c := cmd; c != nil; c = c.Parent() {
-			if c.Name() == "config" {
-				return nil
+			switch c.Name() {
+			case "config":
+				isConfig = true
+			case "doctor":
+				isDoctor = true
 			}
 		}
+		if !isDoctor {
+			if err := ensureConfigFile(); err != nil {
+				fmt.Fprintf(os.Stderr, "Warning: %v\n", err)
+			}
+		}
+		if isConfig || isDoctor {
+			return nil
+		}
+
 		accessKey, secretKey, err := getCredentials()
 		if err != nil {
 			return err
@@ -298,16 +311,25 @@ func initConfig() {
 
 	viper.SetConfigFile(configFile)
 
-	if _, err := os.Stat(configFile); os.IsNotExist(err) {
-		if err := os.MkdirAll(filepath.Dir(configFile), 0700); err != nil {
-			fmt.Fprintf(os.Stderr, "Warning: could not create config dir: %v\n", err)
-		}
-		if err := os.WriteFile(configFile, []byte("{}\n"), 0600); err != nil {
-			fmt.Fprintf(os.Stderr, "Warning: could not create config file: %v\n", err)
+	if _, err := os.Stat(configFile); err == nil {
+		if err := viper.ReadInConfig(); err != nil {
+			fmt.Fprintln(os.Stderr, "Error reading config file:", err)
 		}
 	}
+}
 
-	if err := viper.ReadInConfig(); err != nil {
-		fmt.Fprintln(os.Stderr, "Error reading config file:", err)
+// ensureConfigFile creates the config directory and an empty config file when
+// they do not exist. It is called from PersistentPreRunE for commands that may
+// need to write config; read-only diagnostics such as doctor skip it.
+func ensureConfigFile() error {
+	if _, err := os.Stat(configFile); err == nil {
+		return nil
 	}
+	if err := os.MkdirAll(filepath.Dir(configFile), 0700); err != nil {
+		return fmt.Errorf("could not create config dir: %w", err)
+	}
+	if err := os.WriteFile(configFile, []byte("{}\n"), 0600); err != nil {
+		return fmt.Errorf("could not create config file: %w", err)
+	}
+	return nil
 }

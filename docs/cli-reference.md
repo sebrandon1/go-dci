@@ -64,6 +64,21 @@ go-dci config unset --key accesskey
 
 See [Authentication](authentication.md) for environment-variable alternatives.
 
+## `doctor` — Diagnose Setup
+
+Run read-only checks for config, credentials, network, clock skew, and API
+authentication. Doctor never creates or modifies the config file.
+
+```bash
+dci doctor
+dci doctor -o json
+```
+
+Checks report `pass`, `warn`, or `fail`. The command exits 0 when no check
+fails and 1 otherwise. Environment variables that override the config file,
+config permissions other than 0600, and clock skew beyond SigV4's 5-minute
+tolerance are called out explicitly.
+
 ## Optimistic Concurrency (`--if-match`)
 
 Every `update-*` and `delete-*` command (except `update-job-state`) accepts

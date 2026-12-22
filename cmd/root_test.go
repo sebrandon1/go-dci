@@ -287,7 +287,7 @@ func TestInitConfigLegacyMigration(t *testing.T) {
 	assert.Equal(t, "legacy", viper.GetString("accesskey"))
 }
 
-func TestInitConfigCreatesFreshConfig(t *testing.T) {
+func TestEnsureConfigFileCreatesFreshConfig(t *testing.T) {
 	workDir := t.TempDir()
 	t.Chdir(workDir)
 
@@ -304,6 +304,9 @@ func TestInitConfigCreatesFreshConfig(t *testing.T) {
 	})
 
 	initConfig()
+	if err := ensureConfigFile(); err != nil {
+		t.Fatalf("ensureConfigFile returned an error: %v", err)
+	}
 
 	info, err := os.Stat(configFile)
 	if err != nil {
@@ -371,6 +374,7 @@ func TestInitConfigUnwritableConfigDir(t *testing.T) {
 	})
 
 	assert.NotPanics(t, initConfig)
+	assert.NotPanics(t, func() { _ = ensureConfigFile() })
 }
 
 func newTuningCommand(t *testing.T) *cobra.Command {
