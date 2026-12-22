@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -236,6 +237,45 @@ func TestCountOcpVersions(t *testing.T) {
 	for _, testCase := range testCases {
 		assert.Equal(t, testCase.expectedCount, countOcpVersions(testCase.testJobsResponses))
 	}
+}
+
+func TestMajorMinorVersion(t *testing.T) {
+	assert.Equal(t, "4.14", majorMinorVersion("4.14.2"))
+	assert.Equal(t, "5.0", majorMinorVersion("5.0"))
+	assert.Empty(t, majorMinorVersion("4"))
+	assert.Empty(t, majorMinorVersion(""))
+}
+
+func TestVersionLess(t *testing.T) {
+	assert.True(t, versionLess("4.9", "4.10"))
+	assert.True(t, versionLess("4.14", "5.0"))
+	assert.False(t, versionLess("5.0", "4.14"))
+	assert.True(t, versionLess("4.x", "4.y"), "non-numeric versions fall back to lexical order")
+}
+
+func TestCountOcpVersionsCurrentReleases(t *testing.T) {
+	oldFilter := ocpVersionFilter
+	ocpVersionFilter = nil
+	t.Cleanup(func() { ocpVersionFilter = oldFilter })
+
+	jobs := []lib.JobsResponse{{Jobs: []lib.Job{
+		{Components: []lib.Components{{Name: "certsuite v1"}, {Name: "OpenShift 4.21.3"}}},
+		{Components: []lib.Components{{Name: "certsuite v1"}, {Name: "OpenShift 5.0.1"}}},
+	}}}
+
+	assert.Equal(t, map[string]int{"4.21": 1, "5.0": 1}, countOcpVersions(jobs))
+}
+
+func TestCountOcpVersionsFilterIsExact(t *testing.T) {
+	oldFilter := ocpVersionFilter
+	ocpVersionFilter = []string{"4.1"}
+	t.Cleanup(func() { ocpVersionFilter = oldFilter })
+
+	jobs := []lib.JobsResponse{{Jobs: []lib.Job{
+		{Components: []lib.Components{{Name: "certsuite"}, {Name: "OpenShift 4.10.5"}}},
+	}}}
+
+	assert.Empty(t, countOcpVersions(jobs))
 }
 
 func TestExtractCommitVersion(t *testing.T) {
@@ -715,6 +755,38 @@ func TestRunCertsuiteJobsOutput_JSON(t *testing.T) {
 	})
 }
 
+func TestRunCertsuiteJobsOutputCountsJobOnce(t *testing.T) {
+	responses := []lib.JobsResponse{{Jobs: []lib.Job{
+		{
+			ID:        "job-1",
+			CreatedAt: time.Now().Add(-time.Hour).Format(dateFormat),
+			Components: []lib.Components{
+				{Name: "certsuite v1.2.3"},
+				{Name: "certsuite v1.2.3"},
+			},
+		},
+	}}}
+
+	outputFormat = OutputFormatJSON
+	t.Cleanup(func() { outputFormat = OutputFormatStdout })
+
+	out := captureStdout(t, func() {
+		if err := runCertsuiteJobsOutput(responses, time.Now()); err != nil {
+			t.Fatalf("runCertsuiteJobsOutput returned an error: %v", err)
+		}
+	})
+
+	var got struct {
+		Jobs  []lib.JsonCertsuiteInfo `json:"jobs"`
+		Total int                     `json:"total"`
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("unmarshal certsuite output: %v\n%s", err, out)
+	}
+	assert.Equal(t, 1, got.Total)
+	assert.Len(t, got.Jobs, 1)
+}
+
 func TestGetTopicsCmd_Success(t *testing.T) {
 	var gotQuery string
 	newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
@@ -954,9 +1026,9 @@ func TestGetOcpCountCmd_ServerError(t *testing.T) {
 	assert.Error(t, runCommand(getOcpCountCmd))
 }
 func TestGetOCPVersions(t *testing.T) {
-	t.Run("defaults when unset", func(t *testing.T) {
+	t.Run("empty when unset so all observed versions are reported", func(t *testing.T) {
 		t.Setenv("OCP_VERSIONS_TO_TRACK", "")
-		assert.Equal(t, []string{"4.12", "4.13", "4.14", "4.15", "4.16", "4.17", "4.18", "4.19", "4.20"}, getOCPVersions())
+		assert.Empty(t, getOCPVersions())
 	})
 
 	t.Run("parses and trims comma separated list", func(t *testing.T) {
@@ -971,22 +1043,27 @@ func TestGetOCPVersions(t *testing.T) {
 }
 
 func TestPrintOcpVersionCount(t *testing.T) {
-	first := ocpVersionsToLookFor[0]
-	last := ocpVersionsToLookFor[len(ocpVersionsToLookFor)-1]
+	oldFilter := ocpVersionFilter
+	ocpVersionFilter = nil
+	t.Cleanup(func() { ocpVersionFilter = oldFilter })
 
 	out := captureStdout(t, func() {
-		printOcpVersionCount(map[string]int{first: 3})
+		printOcpVersionCount(map[string]int{"5.0": 2, "4.14": 3})
 	})
 
-	assert.Contains(t, out, "OCP Version: "+first+" - Run Count: 3")
-	assert.NotContains(t, out, "OCP Version: "+last)
+	assert.Contains(t, out, "OCP Version: 4.14 - Run Count: 3")
+	assert.Contains(t, out, "OCP Version: 5.0 - Run Count: 2")
+	assert.Less(t, strings.Index(out, "4.14"), strings.Index(out, "5.0"), "versions should be in numeric order")
+	assert.NotContains(t, out, "4.12")
 }
 
 func TestPrintOcpVersionCountJSON(t *testing.T) {
-	first := ocpVersionsToLookFor[0]
+	oldFilter := ocpVersionFilter
+	ocpVersionFilter = nil
+	t.Cleanup(func() { ocpVersionFilter = oldFilter })
 
 	out := captureStdout(t, func() {
-		if err := printOcpVersionCountJSON(map[string]int{first: 3}); err != nil {
+		if err := printOcpVersionCountJSON(map[string]int{"4.14": 3}); err != nil {
 			t.Fatalf("printOcpVersionCountJSON returned an error: %v", err)
 		}
 	})
@@ -995,10 +1072,31 @@ func TestPrintOcpVersionCountJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &got); err != nil {
 		t.Fatalf("unmarshal ocp count JSON: %v\n%s", err, out)
 	}
-	if len(got.OcpVersions) != len(ocpVersionsToLookFor) {
-		t.Fatalf("got %d versions, want %d", len(got.OcpVersions), len(ocpVersionsToLookFor))
+	if len(got.OcpVersions) != 1 {
+		t.Fatalf("got %d versions, want 1", len(got.OcpVersions))
 	}
-	assert.Equal(t, first, got.OcpVersions[0].OcpVersion)
+	assert.Equal(t, "4.14", got.OcpVersions[0].OcpVersion)
 	assert.Equal(t, 3, got.OcpVersions[0].RunCount)
+}
+
+func TestPrintOcpVersionCountJSONWithFilterIncludesZeros(t *testing.T) {
+	oldFilter := ocpVersionFilter
+	ocpVersionFilter = []string{"4.14", "4.15"}
+	t.Cleanup(func() { ocpVersionFilter = oldFilter })
+
+	out := captureStdout(t, func() {
+		if err := printOcpVersionCountJSON(map[string]int{"4.14": 3}); err != nil {
+			t.Fatalf("printOcpVersionCountJSON returned an error: %v", err)
+		}
+	})
+
+	var got lib.OcpJsonOutput
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("unmarshal ocp count JSON: %v\n%s", err, out)
+	}
+	if len(got.OcpVersions) != 2 {
+		t.Fatalf("got %d versions, want 2", len(got.OcpVersions))
+	}
+	assert.Equal(t, "4.15", got.OcpVersions[1].OcpVersion)
 	assert.Equal(t, 0, got.OcpVersions[1].RunCount)
 }

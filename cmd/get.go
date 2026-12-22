@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -26,7 +28,9 @@ const (
 )
 
 var (
-	ocpVersionsToLookFor = getOCPVersions()
+	// ocpVersionFilter holds exact MAJOR.MINOR versions requested through
+	// OCP_VERSIONS_TO_TRACK. Empty means report every version observed.
+	ocpVersionFilter = getOCPVersions()
 
 	// ocpVersionRegex matches the MAJOR.MINOR[.PATCH] token in an OCP component name.
 	ocpVersionRegex = regexp.MustCompile(`\b\d+\.\d+(?:\.\d+)?\b`)
@@ -382,22 +386,29 @@ func runCertsuiteJobsOutput(jobsResponses []lib.JobsResponse, startRun time.Time
 		for _, j := range job.Jobs {
 			totalJobsCtr++
 
-			for _, c := range j.Components {
-				if strings.Contains(c.Name, "cnf-certification-test") || strings.Contains(c.Name, "certsuite") {
-					commit := extractCommitVersion(c.Name)
-					daysSince, err := calculateDaysSince(j.CreatedAt)
-					if err != nil {
-						return err
-					}
-					printStatus("Job ID: %s  -  Certsuite Version: %s (Days Since: %f)\n", j.ID, commit, daysSince)
+			if !isCertsuiteJob(j.Components) {
+				continue
+			}
 
-					jsonOutput.Jobs = append(jsonOutput.Jobs, lib.JsonCertsuiteInfo{
-						ID:               j.ID,
-						CertsuiteVersion: commit,
-					})
-					certsuiteJobsCtr++
+			commit := "unknown"
+			for _, c := range j.Components {
+				if isCertsuiteComponent(c.Name) {
+					commit = extractCommitVersion(c.Name)
+					break
 				}
 			}
+
+			daysSince, err := calculateDaysSince(j.CreatedAt)
+			if err != nil {
+				return err
+			}
+			printStatus("Job ID: %s  -  Certsuite Version: %s (Days Since: %.1f)\n", j.ID, commit, daysSince)
+
+			jsonOutput.Jobs = append(jsonOutput.Jobs, lib.JsonCertsuiteInfo{
+				ID:               j.ID,
+				CertsuiteVersion: commit,
+			})
+			certsuiteJobsCtr++
 		}
 	}
 
@@ -415,9 +426,13 @@ func runCertsuiteJobsOutput(jobsResponses []lib.JobsResponse, startRun time.Time
 	return nil
 }
 
+func isCertsuiteComponent(name string) bool {
+	return strings.Contains(name, "cnf-certification-test") || strings.Contains(name, "certsuite")
+}
+
 func isCertsuiteJob(components []lib.Components) bool {
 	for _, c := range components {
-		if strings.Contains(c.Name, "cnf-certification-test") || strings.Contains(c.Name, "certsuite") {
+		if isCertsuiteComponent(c.Name) {
 			return true
 		}
 	}
@@ -446,62 +461,99 @@ func findOcpVersionFromComponents(components []lib.Components) string {
 	return ""
 }
 
-// getOCPVersions reads the OCP_VERSIONS_TO_TRACK environment variable
-// and returns a slice of OCP versions to track. If the environment variable
-// is not set, it returns a default list of versions.
+// getOCPVersions reads OCP_VERSIONS_TO_TRACK and returns the exact
+// MAJOR.MINOR versions to report. Empty means every version observed in the
+// jobs is reported, so new OCP releases are picked up automatically.
 func getOCPVersions() []string {
-	envVersions := os.Getenv("OCP_VERSIONS_TO_TRACK")
+	envVersions := strings.TrimSpace(os.Getenv("OCP_VERSIONS_TO_TRACK"))
 	if envVersions == "" {
-		// Return default versions if environment variable is not set
-		return []string{"4.12", "4.13", "4.14", "4.15", "4.16", "4.17", "4.18", "4.19", "4.20"}
+		return nil
 	}
 
-	// Parse comma-separated list
-	versions := strings.Split(envVersions, ",")
-	// Trim whitespace from each version
-	for i, v := range versions {
-		versions[i] = strings.TrimSpace(v)
+	var versions []string
+	for _, v := range strings.Split(envVersions, ",") {
+		if v = strings.TrimSpace(v); v != "" {
+			versions = append(versions, v)
+		}
 	}
-
 	return versions
+}
+
+// majorMinorVersion reduces a MAJOR.MINOR[.PATCH] token to MAJOR.MINOR.
+func majorMinorVersion(version string) string {
+	parts := strings.Split(version, ".")
+	if len(parts) < 2 {
+		return ""
+	}
+	return parts[0] + "." + parts[1]
 }
 
 func countOcpVersions(jobsResponses []lib.JobsResponse) map[string]int {
 	ocpVersionCount := make(map[string]int)
 	for _, job := range jobsResponses {
 		for _, j := range job.Jobs {
-			if isCertsuiteJob(j.Components) {
-				ocpVersion := findOcpVersionFromComponents(j.Components)
-				if ocpVersion != "" {
-					for _, v := range ocpVersionsToLookFor {
-						if strings.Contains(ocpVersion, v) {
-							ocpVersionCount[v]++
-							break
-						}
-					}
-				}
+			if !isCertsuiteJob(j.Components) {
+				continue
 			}
+
+			version := majorMinorVersion(findOcpVersionFromComponents(j.Components))
+			if version == "" {
+				continue
+			}
+			if len(ocpVersionFilter) > 0 && !slices.Contains(ocpVersionFilter, version) {
+				continue
+			}
+			ocpVersionCount[version]++
 		}
 	}
 	return ocpVersionCount
 }
 
-func printOcpVersionCount(ocpVersionCount map[string]int) {
-	for _, ocpVersion := range ocpVersionsToLookFor {
-		if count, exists := ocpVersionCount[ocpVersion]; exists {
-			fmt.Printf("OCP Version: %s - Run Count: %d\n", ocpVersion, count)
+// orderedOcpVersions returns the versions both printers must use. With an
+// explicit OCP_VERSIONS_TO_TRACK filter it preserves the requested order and
+// includes zero counts; otherwise it returns observed versions in numeric
+// order, so new releases appear automatically and empty versions are omitted.
+func orderedOcpVersions(ocpVersionCount map[string]int) []string {
+	if len(ocpVersionFilter) > 0 {
+		return ocpVersionFilter
+	}
+
+	versions := make([]string, 0, len(ocpVersionCount))
+	for version := range ocpVersionCount {
+		versions = append(versions, version)
+	}
+	sort.Slice(versions, func(i, j int) bool { return versionLess(versions[i], versions[j]) })
+	return versions
+}
+
+func versionLess(a, b string) bool {
+	aParts, bParts := strings.Split(a, "."), strings.Split(b, ".")
+	for i := 0; i < len(aParts) && i < len(bParts); i++ {
+		aNum, aErr := strconv.Atoi(aParts[i])
+		bNum, bErr := strconv.Atoi(bParts[i])
+		if aErr != nil || bErr != nil {
+			return a < b
 		}
+		if aNum != bNum {
+			return aNum < bNum
+		}
+	}
+	return len(aParts) < len(bParts)
+}
+
+func printOcpVersionCount(ocpVersionCount map[string]int) {
+	for _, ocpVersion := range orderedOcpVersions(ocpVersionCount) {
+		fmt.Printf("OCP Version: %s - Run Count: %d\n", ocpVersion, ocpVersionCount[ocpVersion])
 	}
 }
 
 func printOcpVersionCountJSON(ocpVersionCount map[string]int) error {
 	var jsonOutput lib.OcpJsonOutput
-	for _, ocpVersion := range ocpVersionsToLookFor {
-		jo := lib.JsonOcpVersionCount{
+	for _, ocpVersion := range orderedOcpVersions(ocpVersionCount) {
+		jsonOutput.OcpVersions = append(jsonOutput.OcpVersions, lib.JsonOcpVersionCount{
 			OcpVersion: ocpVersion,
 			RunCount:   ocpVersionCount[ocpVersion],
-		}
-		jsonOutput.OcpVersions = append(jsonOutput.OcpVersions, jo)
+		})
 	}
 
 	return printStructured(jsonOutput)
