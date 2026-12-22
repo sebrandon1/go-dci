@@ -136,6 +136,120 @@ func TestGetFileCmd_SaveToFile(t *testing.T) {
 	assert.Equal(t, os.FileMode(0600), info.Mode().Perm())
 }
 
+func setGetFileDownloadFlags(t *testing.T, id, output string) {
+	t.Helper()
+	previousID, previousOutput := getFileIDFlag, getFileOutputPath
+	getFileIDFlag, getFileOutputPath = id, output
+	t.Cleanup(func() { getFileIDFlag, getFileOutputPath = previousID, previousOutput })
+}
+
+func TestGetFileCmd_FailedDownloadPreservesExistingFile(t *testing.T) {
+	newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	})
+
+	dir := t.TempDir()
+	destination := filepath.Join(dir, "results.xml")
+	require.NoError(t, os.WriteFile(destination, []byte("original"), 0600))
+	setGetFileDownloadFlags(t, "550e8400-e29b-41d4-a716-446655440000", destination)
+	outputFormat = OutputFormatStdout
+	t.Cleanup(func() { outputFormat = OutputFormatStdout })
+
+	err := runCommand(getFileCmd)
+	assert.Error(t, err)
+
+	// #nosec G304 -- destination is created under t.TempDir and controlled by this test.
+	content, readErr := os.ReadFile(destination)
+	require.NoError(t, readErr)
+	assert.Equal(t, "original", string(content))
+
+	entries, readDirErr := os.ReadDir(dir)
+	require.NoError(t, readDirErr)
+	assert.Len(t, entries, 1, "failed download must not leave temp files")
+}
+
+func TestGetFileCmd_StreamFailureLeavesNoPartialFile(t *testing.T) {
+	newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", "100")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("partial"))
+	})
+
+	dir := t.TempDir()
+	destination := filepath.Join(dir, "results.xml")
+	setGetFileDownloadFlags(t, "550e8400-e29b-41d4-a716-446655440000", destination)
+	outputFormat = OutputFormatStdout
+	t.Cleanup(func() { outputFormat = OutputFormatStdout })
+
+	err := runCommand(getFileCmd)
+	assert.Error(t, err)
+
+	_, statErr := os.Stat(destination)
+	assert.True(t, os.IsNotExist(statErr), "partial download must not create the destination")
+
+	entries, readDirErr := os.ReadDir(dir)
+	require.NoError(t, readDirErr)
+	assert.Empty(t, entries, "partial download must not leave temp files")
+}
+
+func TestGetFileCmd_SuccessReplacesExistingFile(t *testing.T) {
+	newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("new content"))
+	})
+
+	dir := t.TempDir()
+	destination := filepath.Join(dir, "results.xml")
+	require.NoError(t, os.WriteFile(destination, []byte("old content"), 0600))
+	setGetFileDownloadFlags(t, "550e8400-e29b-41d4-a716-446655440000", destination)
+	outputFormat = OutputFormatStdout
+	t.Cleanup(func() { outputFormat = OutputFormatStdout })
+
+	assert.NoError(t, runCommand(getFileCmd))
+
+	// #nosec G304 -- destination is created under t.TempDir and controlled by this test.
+	content, readErr := os.ReadFile(destination)
+	require.NoError(t, readErr)
+	assert.Equal(t, "new content", string(content))
+
+	info, statErr := os.Stat(destination)
+	require.NoError(t, statErr)
+	assert.Equal(t, os.FileMode(0600), info.Mode().Perm())
+}
+
+func TestGetFileCmd_InvalidDestinationDirectory(t *testing.T) {
+	newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("data"))
+	})
+
+	destination := filepath.Join(t.TempDir(), "missing", "results.xml")
+	setGetFileDownloadFlags(t, "550e8400-e29b-41d4-a716-446655440000", destination)
+	outputFormat = OutputFormatStdout
+	t.Cleanup(func() { outputFormat = OutputFormatStdout })
+
+	err := runCommand(getFileCmd)
+	assert.ErrorContains(t, err, "failed to write file")
+}
+
+func TestGetFileCmd_DestinationIsDirectory(t *testing.T) {
+	newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("data"))
+	})
+
+	dir := t.TempDir()
+	destination := filepath.Join(dir, "results.xml")
+	require.NoError(t, os.Mkdir(destination, 0700))
+	setGetFileDownloadFlags(t, "550e8400-e29b-41d4-a716-446655440000", destination)
+	outputFormat = OutputFormatStdout
+	t.Cleanup(func() { outputFormat = OutputFormatStdout })
+
+	err := runCommand(getFileCmd)
+	assert.Error(t, err)
+
+	entries, readDirErr := os.ReadDir(dir)
+	require.NoError(t, readDirErr)
+	assert.Len(t, entries, 1, "failed rename must not leave temp files")
+}
+
 func TestGetFileCmd_JSONOutput(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/xml")

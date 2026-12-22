@@ -1,9 +1,11 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 
 	"github.com/spf13/cobra"
 )
@@ -37,18 +39,8 @@ to disk.`,
 		printStatus("Downloading file with ID: %s\n", getFileIDFlag)
 
 		if getFileOutputPath != "" {
-			// #nosec G304 -- getFileOutputPath is explicitly supplied by the user as the destination.
-			file, err := os.OpenFile(getFileOutputPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
-			if err != nil {
-				return fmt.Errorf("failed to write file: %w", err)
-			}
-			_, _, err = dciClient.GetFileTo(cmd.Context(), getFileIDFlag, file)
-			closeErr := file.Close()
-			if err != nil {
-				return fmt.Errorf("failed to get file: %w", err)
-			}
-			if closeErr != nil {
-				return fmt.Errorf("failed to write file: %w", closeErr)
+			if err := downloadFileAtomic(cmd.Context(), getFileIDFlag, getFileOutputPath); err != nil {
+				return err
 			}
 			fmt.Printf("File saved to: %s\n", getFileOutputPath)
 		} else {
@@ -74,6 +66,35 @@ to disk.`,
 
 		return nil
 	},
+}
+
+// downloadFileAtomic streams a DCI file into a temporary file next to
+// destination and renames it on success. A failed download therefore never
+// truncates an existing file or leaves a partial artifact behind.
+func downloadFileAtomic(ctx context.Context, fileID, destination string) error {
+	tmp, err := os.CreateTemp(filepath.Dir(destination), "."+filepath.Base(destination)+".tmp-*")
+	if err != nil {
+		return fmt.Errorf("failed to write file: %w", err)
+	}
+	tmpName := tmp.Name()
+	removeTemp := func() {
+		_ = tmp.Close()
+		_ = os.Remove(tmpName)
+	}
+
+	if _, _, err := dciClient.GetFileTo(ctx, fileID, tmp); err != nil {
+		removeTemp()
+		return fmt.Errorf("failed to get file: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		_ = os.Remove(tmpName)
+		return fmt.Errorf("failed to write file: %w", err)
+	}
+	if err := os.Rename(tmpName, destination); err != nil {
+		_ = os.Remove(tmpName)
+		return fmt.Errorf("failed to write file: %w", err)
+	}
+	return nil
 }
 
 var deleteFileCmd = &cobra.Command{
