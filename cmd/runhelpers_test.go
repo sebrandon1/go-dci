@@ -46,4 +46,6 @@ func resetGlobalFlags() {
 	jobsTopicID = ""
 	jobsNameFilter = ""
 	jobsRemoteciID = ""
+	jobFilesDownloadDir = ""
+	jobFilesOverwrite = false
 }
