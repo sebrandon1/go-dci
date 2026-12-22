@@ -16,6 +16,11 @@ type outputTestItem struct {
 	Name string `json:"name"`
 }
 
+type outputSnakeCaseItem struct {
+	ProductID string `json:"product_id"`
+	CreatedAt string `json:"created_at"`
+}
+
 func TestPrintStructuredJSONIsIndented(t *testing.T) {
 	old := outputFormat
 	outputFormat = OutputFormatJSON
@@ -45,6 +50,23 @@ func TestPrintStructuredYAML(t *testing.T) {
 	var got []outputTestItem
 	require.NoError(t, yaml.Unmarshal([]byte(out), &got))
 	assert.Equal(t, []outputTestItem{{ID: "a", Name: "alpha"}}, got)
+}
+
+func TestPrintStructuredYAMLUsesJSONFieldNames(t *testing.T) {
+	old := outputFormat
+	outputFormat = OutputFormatYAML
+	t.Cleanup(func() { outputFormat = old })
+
+	out := captureStdout(t, func() {
+		require.NoError(t, printStructured(outputSnakeCaseItem{ProductID: "p-1", CreatedAt: "today"}))
+	})
+
+	var got map[string]any
+	require.NoError(t, yaml.Unmarshal([]byte(out), &got))
+	assert.Equal(t, "p-1", got["product_id"])
+	assert.Equal(t, "today", got["created_at"])
+	assert.NotContains(t, got, "productid")
+	assert.NotContains(t, got, "createdat")
 }
 
 func TestPrintStructuredTableRendersColumns(t *testing.T) {
