@@ -1013,14 +1013,11 @@ func (c *Client) UpdateJobState(ctx context.Context, jobID string, status JobSta
 }
 
 // GetJobStates retrieves job states, optionally filtered by job ID
-// fetchJobStates is an internal helper to fetch job states with optional job ID filtering
+// fetchJobStates is an internal helper to fetch a job's state transitions.
+// The collection endpoint (GET /jobstates) is not supported by the DCI API;
+// states are exposed as a job subresource.
 func (c *Client) fetchJobStates(ctx context.Context, jobID string, requestLimit, offset int) (JobStatesResponse, error) {
-	var filter string
-	if jobID != "" {
-		filter = "job_id:" + jobID
-	}
-
-	reqURL := paginatedURL(c.BaseURL+"/jobstates", requestLimit, offset, filter)
+	reqURL := paginatedURL(resourceSubURL(c.BaseURL, "jobs", jobID, "jobstates"), requestLimit, offset)
 	httpResponse, err := c.doRequest(ctx, http.MethodGet, reqURL, nil, nil)
 	if err != nil {
 		return JobStatesResponse{}, err
@@ -1034,8 +1031,11 @@ func (c *Client) fetchJobStates(ctx context.Context, jobID string, requestLimit,
 	return response, nil
 }
 
-// GetJobStates retrieves job states with pagination support
+// GetJobStates retrieves state transitions for a job with pagination support.
 func (c *Client) GetJobStates(ctx context.Context, jobID string, limits ...int) ([]JobStatesResponse, error) {
+	if jobID == "" {
+		return nil, fmt.Errorf("job ID is required")
+	}
 	return paginate(ctx, func(pageLimit, offset int) (JobStatesResponse, int, error) {
 		resp, err := c.fetchJobStates(ctx, jobID, pageLimit, offset)
 		if err != nil {

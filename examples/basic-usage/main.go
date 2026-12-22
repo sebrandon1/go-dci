@@ -68,25 +68,8 @@ func main() {
 	}
 	fmt.Printf("   Total: %d topics\n\n", totalTopics)
 
-	// Step 5: List component types
-	fmt.Println("3. Listing component types...")
-	componentTypesResp, err := client.GetComponentTypes(context.Background())
-	if err != nil {
-		log.Printf("   Could not get component types: %v\n", err)
-	} else {
-		totalTypes := 0
-		for _, resp := range componentTypesResp {
-			for _, ct := range resp.ComponentTypes {
-				totalTypes++
-				fmt.Printf("   - %s (ID: %s)\n", ct.Name, ct.ID[:8]+"...")
-			}
-		}
-		fmt.Printf("   Total: %d component types\n", totalTypes)
-	}
-	fmt.Println()
-
-	// Step 6: Get recent jobs (last 7 days)
-	fmt.Println("4. Getting recent jobs (last 7 days)...")
+	// Step 5: Get recent jobs (last 7 days)
+	fmt.Println("3. Getting recent jobs (last 7 days)...")
 	jobsResp, err := client.GetJobs(context.Background(), 7)
 	if err != nil {
 		log.Printf("   Could not get jobs: %v\n", err)
@@ -116,8 +99,8 @@ func main() {
 	}
 	fmt.Println()
 
-	// Step 7: Get products (if available)
-	fmt.Println("5. Listing products...")
+	// Step 6: Get products (if available)
+	fmt.Println("4. Listing products...")
 	products, err := client.GetProducts(context.Background())
 	if err != nil {
 		log.Printf("   Could not get products: %v\n", err)

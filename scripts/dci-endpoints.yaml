@@ -85,9 +85,9 @@ endpoints:
     description: Change job state (pre-run, running, success, failure)
     category: jobstates
 
-  - path: /jobstates
+  - path: /jobs/{job_id}/jobstates
     method: GET
-    description: Get job states
+    description: Get state transitions for a job
     category: jobstates
 
   # Files
@@ -105,32 +105,6 @@ endpoints:
     method: DELETE
     description: Delete a file
     category: files
-
-  # Component Types
-  - path: /componenttypes
-    method: GET
-    description: Get all component types
-    category: componenttypes
-
-  - path: /componenttypes
-    method: POST
-    description: Create a component type
-    category: componenttypes
-
-  - path: /componenttypes/{componenttype_id}
-    method: GET
-    description: Retrieve a component type
-    category: componenttypes
-
-  - path: /componenttypes/{componenttype_id}
-    method: PUT
-    description: Update a component type
-    category: componenttypes
-
-  - path: /componenttypes/{componenttype_id}
-    method: DELETE
-    description: Delete a component type
-    category: componenttypes
 
   # Components
   - path: /components

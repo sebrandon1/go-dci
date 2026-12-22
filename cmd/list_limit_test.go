@@ -20,7 +20,6 @@ import (
 func TestListLimitFlagsRegisteredOnlyOnListCommands(t *testing.T) {
 	listCommands := []*cobra.Command{
 		getTopicsCmd,
-		getComponentTypesCmd,
 		getComponentsCmd,
 		getJobsCmd,
 		getProductsCmd,

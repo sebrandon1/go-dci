@@ -118,26 +118,6 @@ fmt.Printf("Topic ID: %s\n", component.Component.TopicID)
 fmt.Printf("Created: %s\n", component.Component.CreatedAt)
 ```
 
-## Component Types
-
-List and understand available component types:
-
-```go
-ctx := context.Background()
-typesResp, err := client.GetComponentTypes(ctx)
-if err != nil {
-    log.Fatalf("Failed to get types: %v", err)
-}
-
-for _, resp := range typesResp {
-    for _, ct := range resp.ComponentTypes {
-        fmt.Printf("Type: %s\n", ct.Name)
-        fmt.Printf("  ID: %s\n", ct.ID)
-        fmt.Printf("  State: %s\n", ct.State)
-    }
-}
-```
-
 ## Version Analysis
 
 Analyze component versions across topics:
@@ -301,46 +281,6 @@ if err != nil {
     log.Fatalf("Failed to delete: %v", err)
 }
 fmt.Println("Component deleted")
-```
-
-## Component Type Management
-
-### Get a Specific Type
-
-```go
-ctx := context.Background()
-compType, err := client.GetComponentType(ctx, "type-uuid")
-if err != nil {
-    log.Fatal(err)
-}
-fmt.Printf("Type: %s\n", compType.ComponentType.Name)
-```
-
-### Create a Type (Admin)
-
-```go
-ctx := context.Background()
-newType, err := client.CreateComponentType(ctx, "my-custom-type")
-if err != nil {
-    log.Fatal(err)
-}
-fmt.Printf("Created type: %s\n", newType.ComponentType.Name)
-```
-
-### Update a Type
-
-```go
-ctx := context.Background()
-updated, err := client.UpdateComponentType(ctx, "type-uuid", lib.UpdateComponentTypeRequest{
-    Name: "updated-name",
-})
-```
-
-### Delete a Type
-
-```go
-ctx := context.Background()
-err := client.DeleteComponentType(ctx, "type-uuid")
 ```
 
 ## Practical Example: Find Latest Versions
