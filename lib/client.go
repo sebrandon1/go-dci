@@ -314,7 +314,6 @@ func paginatedURLWithQuery(base string, limit, offset int, query string, filters
 
 	// DCI expects multiple filters as one comma-separated where parameter;
 	// repeated where keys break the server's HMAC verification.
-
 	var clauses []string
 	for _, f := range filters {
 		if f != "" {
@@ -682,9 +681,37 @@ func (c *Client) fetchTopicComponents(ctx context.Context, topicID string, reque
 	return components, nil
 }
 
+// JobFilter narrows a jobs query. Empty fields are omitted.
+type JobFilter struct {
+	Status     string
+	TopicID    string
+	Name       string
+	RemoteciID string
+}
+
 func (c *Client) GetJobs(ctx context.Context, daysBackLimit int, limits ...int) ([]JobsResponse, error) {
-	return paginateUntil(ctx, func(pageLimit, offset int) (JobsResponse, int, error) {
-		resp, err := c.fetchJobs(ctx, pageLimit, offset)
+	return c.GetJobsFilteredByAge(ctx, JobFilter{}, daysBackLimit, limits...)
+}
+
+func (c *Client) GetJobsByDate(ctx context.Context, startDate, endDate time.Time, limits ...int) ([]JobsResponse, error) {
+	return c.GetJobsFilteredByDate(ctx, JobFilter{}, startDate, endDate, limits...)
+}
+
+// GetJobsFiltered retrieves the most recent jobs matching filter, with no
+// time-window predicate.
+func (c *Client) GetJobsFiltered(ctx context.Context, filter JobFilter, limits ...int) ([]JobsResponse, error) {
+	return paginate(ctx, func(pageLimit, offset int) (JobsResponse, int, error) {
+		resp, err := c.fetchJobsFiltered(ctx, filter, pageLimit, offset)
+		resp.Jobs = limitPage(resp.Jobs, pageLimit)
+		return resp, len(resp.Jobs), err
+	}, limits...)
+}
+
+// GetJobsFilteredByAge retrieves jobs matching filter from the last
+// daysBackLimit days.
+func (c *Client) GetJobsFilteredByAge(ctx context.Context, filter JobFilter, daysBackLimit int, limits ...int) ([]JobsResponse, error) {
+	responses, err := paginateUntil(ctx, func(pageLimit, offset int) (JobsResponse, int, error) {
+		resp, err := c.fetchJobsFiltered(ctx, filter, pageLimit, offset)
 		resp.Jobs = limitPage(resp.Jobs, pageLimit)
 		return resp, len(resp.Jobs), err
 	}, func(page JobsResponse) bool {
@@ -699,17 +726,29 @@ func (c *Client) GetJobs(ctx context.Context, daysBackLimit int, limits ...int) 
 		}
 		return true
 	}, limits...)
+	if err != nil {
+		return nil, err
+	}
+
+	// Server-side filters can make the first page contain matches older than
+	// the window, so trim the boundary page instead of relying on sort order.
+	cutoff := time.Now().Add(-time.Duration(daysBackLimit) * 24 * time.Hour)
+	filterJobsByTime(responses, func(createdAt time.Time) bool {
+		return !createdAt.Before(cutoff)
+	})
+
+	return responses, nil
 }
 
-func (c *Client) GetJobsByDate(ctx context.Context, startDate, endDate time.Time, limits ...int) ([]JobsResponse, error) {
+// GetJobsFilteredByDate retrieves jobs matching filter in [startDate, endDate).
+func (c *Client) GetJobsFilteredByDate(ctx context.Context, filter JobFilter, startDate, endDate time.Time, limits ...int) ([]JobsResponse, error) {
 	responses, err := paginateUntil(ctx, func(pageLimit, offset int) (JobsResponse, int, error) {
-		resp, err := c.fetchJobs(ctx, pageLimit, offset)
+		resp, err := c.fetchJobsFiltered(ctx, filter, pageLimit, offset)
 		resp.Jobs = limitPage(resp.Jobs, pageLimit)
 		return resp, len(resp.Jobs), err
 	}, func(page JobsResponse) bool {
 		// Jobs are sorted -created_at, so the first page holding a job older than
-		// startDate marks the end of the requested window. The unfiltered page is
-		// what this predicate must see, so range filtering happens afterwards.
+		// startDate marks the end of the requested window.
 		for _, job := range page.Jobs {
 			createdAt, err := time.Parse(dateFormat, job.CreatedAt)
 			if err != nil {
@@ -725,19 +764,26 @@ func (c *Client) GetJobsByDate(ctx context.Context, startDate, endDate time.Time
 		return nil, err
 	}
 
+	filterJobsByTime(responses, func(createdAt time.Time) bool {
+		return !createdAt.Before(startDate) && createdAt.Before(endDate)
+	})
+
+	return responses, nil
+}
+
+// filterJobsByTime keeps jobs whose parsed creation time satisfies keep.
+// Jobs with unparseable timestamps are kept rather than silently dropped.
+func filterJobsByTime(responses []JobsResponse, keep func(time.Time) bool) {
 	for i := range responses {
 		inRange := make([]Job, 0, len(responses[i].Jobs))
 		for _, job := range responses[i].Jobs {
-			createdAt, parseErr := time.Parse(dateFormat, job.CreatedAt)
-			// Keep jobs whose timestamp cannot be parsed rather than silently dropping them.
-			if parseErr != nil || (!createdAt.Before(startDate) && createdAt.Before(endDate)) {
+			createdAt, err := time.Parse(dateFormat, job.CreatedAt)
+			if err != nil || keep(createdAt) {
 				inRange = append(inRange, job)
 			}
 		}
 		responses[i].Jobs = inRange
 	}
-
-	return responses, nil
 }
 
 // GetJob retrieves a single job by ID from the DCI API
@@ -853,13 +899,21 @@ func (c *Client) fetchJobFiles(ctx context.Context, jobID string, requestLimit, 
 }
 
 func (c *Client) fetchJobs(ctx context.Context, requestLimit, offset int) (JobsResponse, error) {
-	// Get jobs from the API
-	httpResponse, err := c.doRequest(ctx, http.MethodGet, paginatedURL(c.BaseURL+"/jobs", requestLimit, offset), nil, nil)
+	return c.fetchJobsFiltered(ctx, JobFilter{}, requestLimit, offset)
+}
+
+func (c *Client) fetchJobsFiltered(ctx context.Context, filter JobFilter, requestLimit, offset int) (JobsResponse, error) {
+	filters := []string{
+		buildFilter("status", filter.Status),
+		buildFilter("topic_id", filter.TopicID),
+		buildFilter("remoteci_id", filter.RemoteciID),
+	}
+	reqURL := paginatedURLWithQuery(c.BaseURL+"/jobs", requestLimit, offset, buildNameQuery(filter.Name), filters...)
+	httpResponse, err := c.doRequest(ctx, http.MethodGet, reqURL, nil, nil)
 	if err != nil {
 		return JobsResponse{}, err
 	}
 
-	// Decode the response into JobsResponse
 	var jobs JobsResponse
 	if err := decodeResponse(httpResponse, &jobs, http.StatusOK); err != nil {
 		return JobsResponse{}, err

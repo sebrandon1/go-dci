@@ -1102,6 +1102,49 @@ func TestGetJobs_Error(t *testing.T) {
 	assert.Nil(t, jobs)
 }
 
+func TestGetJobsFilteredQuery(t *testing.T) {
+	var where, query string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		where = r.URL.Query().Get("where")
+		query = r.URL.Query().Get("query")
+		_ = json.NewEncoder(w).Encode(JobsResponse{Jobs: []Job{{ID: "job-1", Status: "failure"}}})
+	}))
+	defer server.Close()
+
+	client := newTestClient(server.URL)
+	filter := JobFilter{Status: "failure", TopicID: "topic-1", Name: "nightly", RemoteciID: "rci-1"}
+	responses, err := client.GetJobsFiltered(context.Background(), filter, 5)
+
+	assert.NoError(t, err)
+	assert.Len(t, responses, 1)
+	assert.Equal(t, "status:failure,topic_id:topic-1,remoteci_id:rci-1", where)
+	assert.Equal(t, "ilike(name,%nightly%)", query)
+}
+
+func TestGetJobsFilteredByAgeTrimsOldMatches(t *testing.T) {
+	old := time.Now().Add(-30 * 24 * time.Hour).Format(dateFormat)
+	recent := time.Now().Add(-time.Hour).Format(dateFormat)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(JobsResponse{Jobs: []Job{
+			{ID: "old", CreatedAt: old},
+			{ID: "new", CreatedAt: recent},
+		}})
+	}))
+	defer server.Close()
+
+	client := newTestClient(server.URL)
+	responses, err := client.GetJobsFilteredByAge(context.Background(), JobFilter{Name: "nightly"}, 7)
+	assert.NoError(t, err)
+
+	var ids []string
+	for _, page := range responses {
+		for _, job := range page.Jobs {
+			ids = append(ids, job.ID)
+		}
+	}
+	assert.Equal(t, []string{"new"}, ids)
+}
+
 func TestGetJobsByDate_Success(t *testing.T) {
 	// Use UTC because time.Parse with dateFormat produces UTC times
 	now := time.Now().UTC()

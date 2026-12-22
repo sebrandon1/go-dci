@@ -100,8 +100,17 @@ or `GODEBUG=tlsmlkem=0`).
 
 ### Query Recent Jobs
 ```bash
+# Get the latest 20 jobs
+go-dci jobs
+
 # Get jobs from last 7 days
 go-dci jobs --age 7
+
+# Failed jobs for a topic
+go-dci jobs --status failure --topic <topic-id>
+
+# Jobs whose name contains "nightly"
+go-dci jobs --name nightly --age 7
 
 # Get jobs in specific date range
 go-dci jobs --start-date 2026-06-01 --end-date 2026-06-15
