@@ -76,6 +76,7 @@ func main() {
 | [Library Guide](docs/library-guide.md) | Complete API reference for using go-dci as a library |
 | [Tutorials](docs/tutorials/) | Step-by-step guides for common workflows |
 | [Troubleshooting](docs/troubleshooting/) | Common issues and solutions |
+| [Doctor](docs/cli-reference.md#doctor--diagnose-setup) | Diagnose config, credentials, network, and clock |
 | [Examples](examples/) | Runnable example programs |
 
 ## Cryptography
