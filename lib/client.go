@@ -306,10 +306,17 @@ func paginatedURL(base string, limit, offset int, filters ...string) string {
 	q.Set("offset", strconv.Itoa(offset))
 	q.Set("sort", "-created_at")
 
+	// DCI expects multiple filters as a single comma-separated where parameter
+	// (for example "topic_id:x,type:ocp"). Repeated where keys break the
+	// server's HMAC verification, so join them instead of calling q.Add.
+	var clauses []string
 	for _, f := range filters {
 		if f != "" {
-			q.Add("where", f)
+			clauses = append(clauses, f)
 		}
+	}
+	if len(clauses) > 0 {
+		q.Set("where", strings.Join(clauses, ","))
 	}
 
 	u.RawQuery = q.Encode()
