@@ -165,7 +165,7 @@ func TestGetJobsRecordLimitPreservesAgeCutoff(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 1, requests, "the age cutoff should stop pagination after the old page")
 	assert.Len(t, responses, 1)
-	assert.Len(t, responses[0].Jobs, defaultPageSize)
+	assert.Empty(t, responses[0].Jobs, "jobs outside the age window must be trimmed from the boundary page")
 }
 
 func TestPaginateRecordCapReturnsError(t *testing.T) {

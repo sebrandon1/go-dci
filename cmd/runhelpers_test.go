@@ -42,4 +42,8 @@ func resetGlobalFlags() {
 	quietFlag = false
 	verboseFlag = false
 	dryRunFlag = false
+	jobsStatusFilter = ""
+	jobsTopicID = ""
+	jobsNameFilter = ""
+	jobsRemoteciID = ""
 }

@@ -21,6 +21,12 @@ var endDate string
 var nameFilter string
 var typeFilter string
 var certsuiteFilter bool
+var jobsStatusFilter string
+var jobsTopicID string
+var jobsNameFilter string
+var jobsRemoteciID string
+
+const defaultRecentJobsLimit = 20
 
 const (
 	dateFormat    = "2006-01-02T15:04:05.999999"
@@ -212,17 +218,26 @@ combined to narrow results by topic ID, component type, or name substring.`,
 
 var getJobsCmd = &cobra.Command{
 	Use:   "jobs",
-	Short: "Get all jobs with a specific age in days or date range",
-	Long: `Retrieve DCI jobs filtered by a time window. By default all jobs are listed
-with basic information (ID, name, status, state, topic, created).
+	Short: "Get recent jobs, optionally filtered by time, status, topic, or name",
+	Long: `Retrieve DCI jobs. With no filters or time window, the latest 20 jobs are
+listed with basic information (ID, name, status, state, topic, created).
 
-Use --certsuite to filter to only certsuite jobs and display the certsuite
-component version alongside each job.
+Use --status, --topic, --remoteci, and --name to narrow results. Use --age for
+a rolling window from today, or --start-date/--end-date for a specific range.
+The two time-window approaches are mutually exclusive.
 
-Use --age for a rolling window from today, or --start-date/--end-date for a
-specific range. The two approaches are mutually exclusive.`,
-	Example: `  # List all jobs from the last 7 days
+Use --certsuite to show only certsuite jobs and the certsuite component version.`,
+	Example: `  # List the latest 20 jobs
+  dci jobs
+
+  # List jobs from the last 7 days
   dci jobs --age 7
+
+  # List failed jobs for a topic
+  dci jobs --status failure --topic <topic-uuid>
+
+  # List jobs whose name contains "nightly"
+  dci jobs --name nightly --age 7
 
   # List only certsuite jobs from the last 7 days
   dci jobs --age 7 --certsuite
@@ -239,14 +254,29 @@ specific range. The two approaches are mutually exclusive.`,
 			return fmt.Errorf("--age and --start-date/--end-date are mutually exclusive")
 		}
 
-		if ageInDays == "" && startDate == "" && endDate == "" {
-			return fmt.Errorf("either --age or --start-date/--end-date is required")
+		if jobsTopicID != "" {
+			if err := validateResourceID(jobsTopicID, "topic"); err != nil {
+				return err
+			}
+		}
+		if jobsRemoteciID != "" {
+			if err := validateResourceID(jobsRemoteciID, "remoteci"); err != nil {
+				return err
+			}
+		}
+
+		filter := lib.JobFilter{
+			Status:     jobsStatusFilter,
+			TopicID:    jobsTopicID,
+			Name:       jobsNameFilter,
+			RemoteciID: jobsRemoteciID,
 		}
 
 		startRun := time.Now()
 		var jobsResponses []lib.JobsResponse
 
-		if startDate != "" && endDate != "" {
+		switch {
+		case startDate != "" && endDate != "":
 			parsedStart, err := time.Parse(dateFormatDay, startDate)
 			if err != nil {
 				return fmt.Errorf("invalid start-date '%s' (expected YYYY-MM-DD): %v", startDate, err)
@@ -260,23 +290,33 @@ specific range. The two approaches are mutually exclusive.`,
 			// Include the entire end date by advancing to the start of the next day
 			parsedEnd = parsedEnd.AddDate(0, 0, 1)
 
-			printStatus("Getting all jobs from DCI between %s and %s\n", startDate, endDate)
+			printStatus("Getting jobs from DCI between %s and %s\n", startDate, endDate)
 
-			jobsResponses, err = dciClient.GetJobsByDate(cmd.Context(), parsedStart, parsedEnd, limits...)
+			jobsResponses, err = dciClient.GetJobsFilteredByDate(cmd.Context(), filter, parsedStart, parsedEnd, limits...)
 			if err != nil {
 				return fmt.Errorf("failed to get jobs: %w", err)
 			}
-		} else if startDate != "" || endDate != "" {
+		case startDate != "" || endDate != "":
 			return fmt.Errorf("both --start-date and --end-date must be provided together")
-		} else {
+		case ageInDays != "":
 			daysBackLimit, err := parseAge(ageInDays)
 			if err != nil {
 				return err
 			}
 
-			printStatus("Getting all jobs from DCI that are %s days old\n", ageInDays)
+			printStatus("Getting jobs from DCI that are %s days old\n", ageInDays)
 
-			jobsResponses, err = dciClient.GetJobs(cmd.Context(), daysBackLimit, limits...)
+			jobsResponses, err = dciClient.GetJobsFilteredByAge(cmd.Context(), filter, daysBackLimit, limits...)
+			if err != nil {
+				return fmt.Errorf("failed to get jobs: %w", err)
+			}
+		default:
+			if limits == nil {
+				limits = []int{defaultRecentJobsLimit}
+			}
+			printStatus("Getting latest jobs from DCI\n")
+
+			jobsResponses, err = dciClient.GetJobsFiltered(cmd.Context(), filter, limits...)
 			if err != nil {
 				return fmt.Errorf("failed to get jobs: %w", err)
 			}
@@ -645,6 +685,10 @@ func init() {
 	getJobsCmd.PersistentFlags().StringVarP(&startDate, "start-date", "s", "", "Start date for job query (YYYY-MM-DD)")
 	getJobsCmd.PersistentFlags().StringVarP(&endDate, "end-date", "e", "", "End date for job query (YYYY-MM-DD)")
 	getJobsCmd.PersistentFlags().BoolVar(&certsuiteFilter, "certsuite", false, "Filter to certsuite jobs only and show certsuite version")
+	getJobsCmd.PersistentFlags().StringVar(&jobsStatusFilter, "status", "", "Filter jobs by status (e.g. success, failure)")
+	getJobsCmd.PersistentFlags().StringVar(&jobsTopicID, "topic", "", "Filter jobs by topic ID")
+	getJobsCmd.PersistentFlags().StringVar(&jobsNameFilter, "name", "", "Filter jobs by name substring")
+	getJobsCmd.PersistentFlags().StringVar(&jobsRemoteciID, "remoteci", "", "Filter jobs by remoteci ID")
 	addListLimitFlag(getJobsCmd)
 
 	getOcpCountCmd.PersistentFlags().StringVarP(&ageInDays, "age", "d", "", "Age in days")

@@ -837,7 +837,6 @@ func TestGetJobsCmd_ValidationErrors(t *testing.T) {
 		wantContains    string
 	}{
 		{"age and dates", "7", "2024-01-01", "2024-01-31", "mutually exclusive"},
-		{"nothing", "", "", "", "either --age or --start-date"},
 		{"only start", "", "2024-01-01", "", "both --start-date and --end-date"},
 		{"only end", "", "", "2024-01-31", "both --start-date and --end-date"},
 		{"bad age", "seven", "", "", "invalid age value"},
@@ -854,6 +853,52 @@ func TestGetJobsCmd_ValidationErrors(t *testing.T) {
 			assert.Contains(t, err.Error(), tt.wantContains)
 		})
 	}
+}
+
+func TestGetJobsCmd_NoWindowDefaultsToRecent(t *testing.T) {
+	var limit string
+	newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		limit = r.URL.Query().Get("limit")
+		_ = json.NewEncoder(w).Encode(lib.JobsResponse{Jobs: []lib.Job{{ID: "job-1", CreatedAt: time.Now().Format(dateFormat)}}})
+	})
+
+	ageInDays, startDate, endDate = "", "", ""
+	certsuiteFilter = false
+	t.Cleanup(func() { ageInDays, startDate, endDate = "", "", "" })
+
+	assert.NoError(t, runCommand(getJobsCmd))
+	assert.Equal(t, "20", limit)
+}
+
+func TestGetJobsCmd_StatusTopicAndNameFilters(t *testing.T) {
+	var where, query string
+	newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		where = r.URL.Query().Get("where")
+		query = r.URL.Query().Get("query")
+		_ = json.NewEncoder(w).Encode(lib.JobsResponse{Jobs: []lib.Job{{ID: "job-1", CreatedAt: time.Now().Format(dateFormat)}}})
+	})
+
+	topicID := "550e8400-e29b-41d4-a716-446655440000"
+	remoteciID := "660e8400-e29b-41d4-a716-446655440000"
+	ageInDays, startDate, endDate = "7", "", ""
+	jobsStatusFilter = "failure"
+	jobsTopicID = topicID
+	jobsNameFilter = "nightly"
+	jobsRemoteciID = remoteciID
+	certsuiteFilter = false
+	t.Cleanup(func() { ageInDays, startDate, endDate = "", "", "" })
+
+	assert.NoError(t, runCommand(getJobsCmd))
+	assert.Equal(t, "status:failure,topic_id:"+topicID+",remoteci_id:"+remoteciID, where)
+	assert.Equal(t, "ilike(name,%nightly%)", query)
+}
+
+func TestGetJobsCmd_InvalidTopicFilter(t *testing.T) {
+	jobsTopicID = "bad"
+	t.Cleanup(func() { jobsTopicID = "" })
+
+	err := runCommand(getJobsCmd)
+	assert.ErrorContains(t, err, "invalid topic ID format")
 }
 
 func TestGetJobsCmd_InvalidDates(t *testing.T) {

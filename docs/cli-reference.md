@@ -147,11 +147,23 @@ State:    active
 
 ## `jobs` — Query Jobs
 
-Get all jobs with a specific age in days. Filters for jobs running the [certsuite](https://github.com/redhat-best-practices-for-k8s/certsuite).
+Get recent jobs, optionally filtered by time window, status, topic, remoteci, or
+name substring. With no arguments, the latest 20 jobs are listed. Filters for
+jobs running the [certsuite](https://github.com/redhat-best-practices-for-k8s/certsuite)
+are available with `--certsuite`.
 
 ```bash
+# List the latest 20 jobs
+go-dci jobs
+
 # Get jobs from the last 30 days
 go-dci jobs -d 30
+
+# Failed jobs for a topic
+go-dci jobs --status failure --topic <topic-id>
+
+# Jobs whose name contains "nightly"
+go-dci jobs --name nightly --age 7
 
 # Output as JSON
 go-dci jobs -d 30 --output json
@@ -165,10 +177,17 @@ Usage:
   dci jobs [flags]
 
 Flags:
-  -d, --age string      Age in days
-  -h, --help            help for jobs
-      --limit int       Maximum records to return (must be positive; omitted means unlimited)
-  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
+  -d, --age string       Age in days
+      --certsuite        Filter to certsuite jobs only and show certsuite version
+  -e, --end-date string  End date for job query (YYYY-MM-DD)
+  -h, --help             help for jobs
+      --limit int        Maximum records to return (must be positive; omitted means unlimited)
+  -n, --name string      Filter jobs by name substring
+  -o, --output string    Output format: stdout, json, yaml, or table (default "stdout")
+      --remoteci string  Filter jobs by remoteci ID
+  -s, --start-date string Start date for job query (YYYY-MM-DD)
+      --status string    Filter jobs by status (e.g. success, failure)
+      --topic string     Filter jobs by topic ID
 ```
 
 Example output:
