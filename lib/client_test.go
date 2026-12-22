@@ -172,7 +172,7 @@ func TestGetComponentsFilteredWhereClause(t *testing.T) {
 			topicID:       "topic-1",
 			componentType: "ocp",
 			nameFilter:    "4.17",
-			wantWhere:     []string{"topic_id:topic-1,type:ocp,name:4.17"},
+			wantWhere:     []string{"topic_id:topic-1,type:ocp"},
 		},
 	}
 
@@ -2741,9 +2741,9 @@ func TestSetRequestTimeoutWithoutHTTPClient(t *testing.T) {
 	assert.Equal(t, time.Second, client.RequestTimeout)
 }
 func TestGetRemoteCIsByNameSendsFilter(t *testing.T) {
-	var where string
+	var query string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		where = r.URL.Query().Get("where")
+		query = r.URL.Query().Get("query")
 		_ = json.NewEncoder(w).Encode(RemoteCIsResponse{RemoteCIs: []RemoteCI{{ID: "rci-1", Name: "runner"}}})
 	}))
 	defer server.Close()
@@ -2751,15 +2751,15 @@ func TestGetRemoteCIsByNameSendsFilter(t *testing.T) {
 	client := newTestClient(server.URL)
 	responses, err := client.GetRemoteCIsByName(context.Background(), "runner")
 	assert.NoError(t, err)
-	assert.Equal(t, "name:runner", where)
+	assert.Equal(t, "ilike(name,%runner%)", query)
 	assert.Len(t, responses, 1)
 	assert.Equal(t, "runner", responses[0].RemoteCIs[0].Name)
 }
 
 func TestGetProductsByNameSendsFilter(t *testing.T) {
-	var where string
+	var query string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		where = r.URL.Query().Get("where")
+		query = r.URL.Query().Get("query")
 		_ = json.NewEncoder(w).Encode(ProductsResponse{Products: []Product{{ID: "p-1", Name: "OpenShift"}}})
 	}))
 	defer server.Close()
@@ -2767,9 +2767,58 @@ func TestGetProductsByNameSendsFilter(t *testing.T) {
 	client := newTestClient(server.URL)
 	responses, err := client.GetProductsByName(context.Background(), "OpenShift")
 	assert.NoError(t, err)
-	assert.Equal(t, "name:OpenShift", where)
+	assert.Equal(t, "ilike(name,%OpenShift%)", query)
 	assert.Len(t, responses, 1)
 	assert.Equal(t, "OpenShift", responses[0].Products[0].Name)
+}
+
+func TestBuildNameQueryEscapesWildcards(t *testing.T) {
+	assert.Equal(t, "", buildNameQuery(""))
+	assert.Equal(t, "ilike(name,%100\\%%)", buildNameQuery("100%"))
+	assert.Equal(t, "ilike(name,%a\\_b%)", buildNameQuery("a_b"))
+}
+
+func TestNameFiltersUseIlikeQuery(t *testing.T) {
+	tests := []struct {
+		name string
+		call func(*Client) error
+	}{
+		{name: "topics", call: func(c *Client) error {
+			_, err := c.GetTopicsByName(context.Background(), "OCP")
+			return err
+		}},
+		{name: "teams", call: func(c *Client) error {
+			_, err := c.GetTeamsFiltered(context.Background(), "core")
+			return err
+		}},
+		{name: "users", call: func(c *Client) error {
+			_, err := c.GetUsersFiltered(context.Background(), "alice")
+			return err
+		}},
+		{name: "components", call: func(c *Client) error {
+			_, err := c.GetComponentsFiltered(context.Background(), "topic-1", "ocp", "4.17")
+			return err
+		}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var query, where string
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				query = r.URL.Query().Get("query")
+				where = r.URL.Query().Get("where")
+				_, _ = w.Write([]byte(`{}`))
+			}))
+			defer server.Close()
+
+			client := newTestClient(server.URL)
+			assert.NoError(t, tt.call(client))
+			assert.Contains(t, query, "ilike(name,%")
+			if tt.name == "components" {
+				assert.Equal(t, "topic_id:topic-1,type:ocp", where)
+			}
+		})
+	}
 }
 
 func TestDoRequestVerboseLogging(t *testing.T) {

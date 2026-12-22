@@ -295,6 +295,12 @@ func buildFilter(field, value string) string {
 
 // paginatedURL builds a URL with limit, offset, sort, and optional where filters.
 func paginatedURL(base string, limit, offset int, filters ...string) string {
+	return paginatedURLWithQuery(base, limit, offset, "", filters...)
+}
+
+// paginatedURLWithQuery builds a list URL with exact where filters and an
+// optional DCI query expression (for example an ilike substring match).
+func paginatedURLWithQuery(base string, limit, offset int, query string, filters ...string) string {
 	u, err := url.Parse(base)
 	if err != nil {
 		// Fallback: return base as-is if unparseable (should not happen)
@@ -306,9 +312,9 @@ func paginatedURL(base string, limit, offset int, filters ...string) string {
 	q.Set("offset", strconv.Itoa(offset))
 	q.Set("sort", "-created_at")
 
-	// DCI expects multiple filters as a single comma-separated where parameter
-	// (for example "topic_id:x,type:ocp"). Repeated where keys break the
-	// server's HMAC verification, so join them instead of calling q.Add.
+	// DCI expects multiple filters as one comma-separated where parameter;
+	// repeated where keys break the server's HMAC verification.
+
 	var clauses []string
 	for _, f := range filters {
 		if f != "" {
@@ -318,9 +324,23 @@ func paginatedURL(base string, limit, offset int, filters ...string) string {
 	if len(clauses) > 0 {
 		q.Set("where", strings.Join(clauses, ","))
 	}
+	if query != "" {
+		q.Set("query", query)
+	}
 
 	u.RawQuery = q.Encode()
 	return u.String()
+}
+
+// buildNameQuery returns a DCI ilike query for a case-insensitive substring
+// match, or "" when name is empty. SQL wildcards in the user's input are
+// escaped so they match literally.
+func buildNameQuery(name string) string {
+	if name == "" {
+		return ""
+	}
+	escaped := strings.NewReplacer("%", "\\%", "_", "\\_").Replace(name)
+	return fmt.Sprintf("ilike(name,%%%s%%)", escaped)
 }
 
 func resourceURL(base, resource, id string) string {
@@ -549,8 +569,7 @@ func (c *Client) GetTopicsByName(ctx context.Context, name string, limits ...int
 
 // fetchTopics is an internal helper to fetch topics with optional name filtering
 func (c *Client) fetchTopics(ctx context.Context, name string, requestLimit, offset int) (TopicsResponse, error) {
-	filter := buildFilter("name", name)
-	reqURL := paginatedURL(c.BaseURL+"/topics", requestLimit, offset, filter)
+	reqURL := paginatedURLWithQuery(c.BaseURL+"/topics", requestLimit, offset, buildNameQuery(name))
 	httpResponse, err := c.doRequest(ctx, http.MethodGet, reqURL, nil, nil)
 	if err != nil {
 		return TopicsResponse{}, err
@@ -949,10 +968,9 @@ func (c *Client) fetchComponents(ctx context.Context, topicID, componentType, na
 	filters := []string{
 		buildFilter("topic_id", topicID),
 		buildFilter("type", componentType),
-		buildFilter("name", name),
 	}
 
-	reqURL := paginatedURL(c.BaseURL+"/components", requestLimit, offset, filters...)
+	reqURL := paginatedURLWithQuery(c.BaseURL+"/components", requestLimit, offset, buildNameQuery(name), filters...)
 	httpResponse, err := c.doRequest(ctx, http.MethodGet, reqURL, nil, nil)
 	if err != nil {
 		return ComponentsResponse{}, err
@@ -1215,7 +1233,7 @@ func (c *Client) GetRemoteCIsByName(ctx context.Context, name string, limits ...
 }
 
 func (c *Client) fetchRemoteCIs(ctx context.Context, name string, requestLimit, offset int) (RemoteCIsResponse, error) {
-	reqURL := paginatedURL(c.BaseURL+"/remotecis", requestLimit, offset, buildFilter("name", name))
+	reqURL := paginatedURLWithQuery(c.BaseURL+"/remotecis", requestLimit, offset, buildNameQuery(name))
 	httpResponse, err := c.doRequest(ctx, http.MethodGet, reqURL, nil, nil)
 	if err != nil {
 		return RemoteCIsResponse{}, fmt.Errorf("error getting remote CIs: %w", err)
@@ -1319,8 +1337,7 @@ func (c *Client) GetTeamsFiltered(ctx context.Context, name string, limits ...in
 
 // fetchTeams is an internal helper to fetch teams with optional name filtering
 func (c *Client) fetchTeams(ctx context.Context, name string, requestLimit, offset int) (TeamsResponse, error) {
-	filter := buildFilter("name", name)
-	reqURL := paginatedURL(c.BaseURL+"/teams", requestLimit, offset, filter)
+	reqURL := paginatedURLWithQuery(c.BaseURL+"/teams", requestLimit, offset, buildNameQuery(name))
 	httpResponse, err := c.doRequest(ctx, http.MethodGet, reqURL, nil, nil)
 	if err != nil {
 		return TeamsResponse{}, fmt.Errorf("error getting teams: %w", err)
@@ -1423,8 +1440,7 @@ func (c *Client) GetUsersFiltered(ctx context.Context, name string, limits ...in
 
 // fetchUsers is an internal helper to fetch users with optional name filtering
 func (c *Client) fetchUsers(ctx context.Context, name string, requestLimit, offset int) (UsersResponse, error) {
-	filter := buildFilter("name", name)
-	reqURL := paginatedURL(c.BaseURL+"/users", requestLimit, offset, filter)
+	reqURL := paginatedURLWithQuery(c.BaseURL+"/users", requestLimit, offset, buildNameQuery(name))
 	httpResponse, err := c.doRequest(ctx, http.MethodGet, reqURL, nil, nil)
 	if err != nil {
 		return UsersResponse{}, fmt.Errorf("error getting users: %w", err)
@@ -1530,7 +1546,7 @@ func (c *Client) GetProductsByName(ctx context.Context, name string, limits ...i
 }
 
 func (c *Client) fetchProducts(ctx context.Context, name string, requestLimit, offset int) (ProductsResponse, error) {
-	reqURL := paginatedURL(c.BaseURL+"/products", requestLimit, offset, buildFilter("name", name))
+	reqURL := paginatedURLWithQuery(c.BaseURL+"/products", requestLimit, offset, buildNameQuery(name))
 	httpResponse, err := c.doRequest(ctx, http.MethodGet, reqURL, nil, nil)
 	if err != nil {
 		return ProductsResponse{}, fmt.Errorf("error getting products: %w", err)

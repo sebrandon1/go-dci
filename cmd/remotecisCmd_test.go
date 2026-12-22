@@ -293,9 +293,9 @@ func TestDeleteRemoteCICmd_JSONOutput(t *testing.T) {
 }
 
 func TestGetRemoteCIsCmd_NameFilter(t *testing.T) {
-	var where string
+	var query string
 	newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		where = r.URL.Query().Get("where")
+		query = r.URL.Query().Get("query")
 		_ = json.NewEncoder(w).Encode(lib.RemoteCIsResponse{RemoteCIs: []lib.RemoteCI{{ID: "rci-1", Name: "runner"}}})
 	})
 
@@ -303,5 +303,5 @@ func TestGetRemoteCIsCmd_NameFilter(t *testing.T) {
 	t.Cleanup(func() { remoteCIsNameFilter = "" })
 
 	assert.NoError(t, runCommand(getRemoteCIsCmd))
-	assert.Equal(t, "name:runner", where)
+	assert.Equal(t, "ilike(name,%runner%)", query)
 }
