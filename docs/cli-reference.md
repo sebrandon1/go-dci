@@ -748,16 +748,26 @@ go-dci job --id <job-id>
 
 # Output as JSON
 go-dci job --id <job-id> --output json
+
+# Wait for a job to finish, polling every 10 seconds
+go-dci job --id <job-id> --wait --interval 10s --timeout 45m
 ```
+
+`--wait` polls until the job reaches `success`, `failure`, `killed`, or `error`.
+The exit code is 0 for success, 2 for a non-success terminal state, and 1 for
+timeouts or other errors.
 
 ```
 Usage:
   dci job [flags]
 
 Flags:
-  -h, --help            help for job
-      --id string       Job ID (required)
-  -o, --output string   Output format: stdout, json, yaml, or table (default "stdout")
+  -h, --help               help for job
+      --id string          Job ID (required)
+      --interval duration  Polling interval when --wait is set (default 15s)
+  -o, --output string      Output format: stdout, json, yaml, or table (default "stdout")
+      --timeout duration   Maximum wait time when --wait is set (default 30m0s)
+      --wait               Wait for the job to reach a terminal state
 ```
 
 ### `update-job` — Update Job

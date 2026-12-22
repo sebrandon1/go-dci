@@ -184,6 +184,21 @@ func isUsageError(err error) bool {
 		strings.HasPrefix(msg, "required flag(s) ")
 }
 
+// exitCoder lets a command choose its process exit code while still returning
+// a normal error through Cobra.
+type exitCoder interface {
+	ExitCode() int
+}
+
+type exitError struct {
+	code int
+	err  error
+}
+
+func (e *exitError) Error() string { return e.err.Error() }
+func (e *exitError) Unwrap() error { return e.err }
+func (e *exitError) ExitCode() int { return e.code }
+
 func Execute() {
 	// Cobra's default prints the error and the full usage for every failure,
 	// then returns the error, which this function would print again. Silence
@@ -203,7 +218,12 @@ func Execute() {
 	if isUsageError(err) && cmd != nil {
 		fmt.Fprint(os.Stderr, cmd.UsageString())
 	}
-	exitFunc(1)
+	code := 1
+	var ec exitCoder
+	if errors.As(err, &ec) {
+		code = ec.ExitCode()
+	}
+	exitFunc(code)
 }
 
 func init() {
