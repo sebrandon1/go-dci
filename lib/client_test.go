@@ -157,6 +157,42 @@ func TestGetComponentsByTopicID(t *testing.T) {
 	assert.Equal(t, expectedTopicID, components[0].Components[0].TopicID)
 }
 
+func TestGetComponentsFilteredWhereClause(t *testing.T) {
+	tests := []struct {
+		name          string
+		topicID       string
+		componentType string
+		nameFilter    string
+		wantWhere     []string
+	}{
+		{name: "no filters", wantWhere: nil},
+		{name: "one filter", topicID: "topic-1", wantWhere: []string{"topic_id:topic-1"}},
+		{
+			name:          "all filters",
+			topicID:       "topic-1",
+			componentType: "ocp",
+			nameFilter:    "4.17",
+			wantWhere:     []string{"topic_id:topic-1,type:ocp,name:4.17"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var query map[string][]string
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				query = r.URL.Query()
+				_ = json.NewEncoder(w).Encode(ComponentsResponse{Meta: Meta{Count: 0}})
+			}))
+			defer server.Close()
+
+			client := newTestClient(server.URL)
+			_, err := client.GetComponentsFiltered(context.Background(), tt.topicID, tt.componentType, tt.nameFilter, 1)
+			assert.NoError(t, err)
+			assert.Equal(t, tt.wantWhere, query["where"])
+		})
+	}
+}
+
 func TestFetchComponents_Error(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)

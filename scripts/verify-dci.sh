@@ -15,6 +15,8 @@ run_smoke() {
 run_smoke identity
 run_smoke topics --name go-dci-nightly-smoke-probe
 run_smoke components --name go-dci-nightly-smoke-probe
+# Multiple filters must be sent as one comma-separated where parameter.
+run_smoke components --type ocp --name go-dci-nightly-smoke-probe
 run_smoke products
 run_smoke teams --name go-dci-nightly-smoke-probe
 # RemoteCI credentials are not authorized to list users (HTTP 401).
